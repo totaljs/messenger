@@ -112,6 +112,7 @@ NEWACTION('Account|read', {
 });
 
 var REG_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+var AVATARS = ['marble', 'beam', 'pixel', 'sunset', 'ring', 'bauhaus'];
 
 // Pauses the notifications until a time (at most a week), or ends the pause
 NEWACTION('Account|dnd', {
@@ -150,7 +151,7 @@ NEWACTION('Account|dnd', {
 NEWACTION('Account|save', {
 	name: 'Save my account',
 	route: '+API ?',
-	input: '*name:String, email:Email, status:String, statusemoji:String, dndfrom:String, dndto:String, timezone:String, password:String, photo:String, theme:{auto|light|dark}, language:{|en|es}, isnotify:Boolean',
+	input: '*name:String, email:Email, status:String, statusemoji:String, avatar:String, dndfrom:String, dndto:String, timezone:String, password:String, photo:String, theme:{auto|light|dark}, language:{|en|es}, isnotify:Boolean',
 	user: true,
 	action: async function($, model) {
 
@@ -164,6 +165,8 @@ NEWACTION('Account|save', {
 		data.id = user.id;
 		data.status = (model.status || '').max(100);
 		data.statusemoji = FUNC.isemoji(model.statusemoji) ? model.statusemoji : '';
+		// A style of UserAvatar, or empty: chosen from the id
+		data.avatar = AVATARS.includes(model.avatar) ? model.avatar : '';
 		data.dndfrom = REG_TIME.test(model.dndfrom || '') ? model.dndfrom : '';
 		data.dndto = REG_TIME.test(model.dndto || '') ? model.dndto : '';
 		if (!data.dndfrom || !data.dndto)

@@ -79,11 +79,11 @@
 
 			<ui-bind path="common.online" config="show:value===false" class="hidden offline" role="status"><i class="ti ti-wifi" aria-hidden="true"></i>@(Connecting...)</ui-bind>
 
-			<div class="sidebar-search">
-				<label for="sidebarsearch" class="sr">@(Find a channel or a person)</label>
-				<i class="ti ti-search" aria-hidden="true"></i>
-				<input type="search" id="sidebarsearch" class="sidebarsearch" placeholder="@(Find a channel or a person)" autocomplete="off" />
-			</div>
+			<!-- The label holds the field of SearchInput: it is its accessible name -->
+			<label class="sidebar-search block">
+				<span class="sr">@(Find a channel or a person)</span>
+				<ui-component name="searchinput" path="common.sidebarq" config="placeholder:@(Find a channel or a person)" class="sidebarsearch"></ui-component>
+			</label>
 
 			<ui-bind path="common.sidebarq" config="template" class="block">
 				<script type="text/html">
@@ -94,6 +94,8 @@
 			</ui-bind>
 
 			<nav class="sidebar-scroll" aria-label="@(Channels and direct messages)">
+				<!-- Search hides the conversations that do not match the search of the side bar -->
+				<ui-component name="search" path="common.sidebarq" config="selector:.thread;attribute:data-search" class="block">
 				<ui-bind path="common.nav" config="template" class="block">
 					<script type="text/html">
 						<div class="section">
@@ -135,6 +137,7 @@
 						</ul>
 					</script>
 				</ui-bind>
+				</ui-component>
 			</nav>
 
 			<ui-bind path="common.me" config="template" class="block">

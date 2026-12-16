@@ -34,6 +34,7 @@ var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid
 	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dndto" text;' +
 	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dnduntil" timestamp;' +
 	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "timezone" text;' +
+	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "avatar" text;' +
 	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_push" ("endpoint" text NOT NULL, "userid" text NOT NULL, "p256dh" text NOT NULL, "auth" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("endpoint"));' +
 	'CREATE INDEX IF NOT EXISTS "tbl_push_idx_user" ON "{0}"."tbl_push" ("userid");' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "ispinned" bool DEFAULT false;' +
@@ -46,7 +47,7 @@ var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid
 	'CREATE INDEX IF NOT EXISTS "tbl_message_idx_parent" ON "{0}"."tbl_message" ("parentid") WHERE "parentid" IS NOT NULL;' +
 	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_reaction" ("messageid" text NOT NULL, "userid" text NOT NULL, "emoji" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("messageid", "userid", "emoji"));';
 
-var USER_FIELDS = 'id,name,linker,email,password,salt,status,statusemoji,dndfrom,dndto,dnduntil,timezone,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
+var USER_FIELDS = 'id,name,linker,email,password,salt,status,statusemoji,avatar,dndfrom,dndto,dnduntil,timezone,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
 var MAX_BODY = 4000;
 
 // ==================================
@@ -150,6 +151,7 @@ FUNC.publicuser = function(user) {
 	obj.position = user.position;
 	obj.department = user.department;
 	obj.photo = user.photo;
+	obj.avatar = user.avatar || '';
 	obj.online = user.online;
 	obj.isblocked = user.isblocked;
 	obj.dtlogged = user.dtlogged;
@@ -178,7 +180,7 @@ FUNC.user_save = async function(model) {
 
 	var data = {};
 
-	for (var key of ['name', 'email', 'status', 'statusemoji', 'dndfrom', 'dndto', 'dnduntil', 'timezone', 'position', 'department', 'photo', 'theme', 'language', 'notify', 'channels', 'isop', 'issa', 'isnotify', 'isblocked']) {
+	for (var key of ['name', 'email', 'status', 'statusemoji', 'avatar', 'dndfrom', 'dndto', 'dnduntil', 'timezone', 'position', 'department', 'photo', 'theme', 'language', 'notify', 'channels', 'isop', 'issa', 'isnotify', 'isblocked']) {
 		if (model[key] !== undefined)
 			user[key] = data[key] = model[key];
 	}

@@ -42,6 +42,7 @@ CREATE TABLE "{0}"."tbl_user" (
 	"salt" text,
 	"status" text,
 	"statusemoji" text,
+	"avatar" text,
 	"dndfrom" text,
 	"dndto" text,
 	"dnduntil" timestamp,

@@ -24,6 +24,25 @@
 				</div>
 			</div>
 
+			<fieldset class="m avatar-choice">
+				<legend>@(Avatar)</legend>
+				<ui-bind path="?" config="template" class="block">
+					<script type="text/html">
+						{{ if value }}
+						{{ if value.photo }}
+						<p class="help">@(Your photo is shown instead of the avatar. Remove the photo to use one.)</p>
+						{{ else }}
+						<div class="avatar-styles" role="radiogroup" aria-label="@(Style of the avatar)">
+							{{ foreach m in value.$styles }}
+							<button type="button" role="radio" class="avatar-style exec{{ if m.id === (value.avatar || '') }} selected{{ fi }}" data-exec="account/avatar" data-id="{{ m.id }}" aria-checked="{{ if m.id === (value.avatar || '') }}true{{ else }}false{{ fi }}" title="{{ m.name }}"><img src="{{ m.url }}" width="48" height="48" alt="" /><span>{{ m.name }}</span></button>
+							{{ end }}
+						</div>
+						{{ fi }}
+						{{ fi }}
+					</script>
+				</ui-bind>
+			</fieldset>
+
 			<ui-bind path="?.isop" config="show" class="hidden block help">
 				<i class="ti ti-info-circle" aria-hidden="true"></i>@(Your name, e-mail address and password are managed in the OpenPlatform.)
 			</ui-bind>
@@ -90,6 +109,7 @@
 
 		exports.reload = function() {
 			exports.tapi('Account|read ERROR', function(response) {
+				response.$styles = styles(response);
 				exports.set('@reset', response);
 				exports.element.find('.dndfrom').val(response.dndfrom || '');
 				exports.element.find('.dndto').val(response.dndto || '');
@@ -115,6 +135,17 @@
 					exports.upd('');
 				});
 			});
+		};
+
+		// The styles of UserAvatar drawn with the id of the person
+		var styles = function(model) {
+			var names = { '': '@(Automatic)', marble: '@(Marble)', beam: '@(Face)', pixel: '@(Pixels)', sunset: '@(Sunset)', ring: '@(Rings)', bauhaus: '@(Bauhaus)' };
+			return Object.keys(names).map(id => ({ id: id, name: names[id], url: FUNC.avatarurl(model, id) }));
+		};
+
+		exports.avatar = function(el) {
+			exports.set('avatar @change', el.attrd('id') || '');
+			exports.upd('');
 		};
 
 		exports.statusemoji = function(el) {
@@ -149,7 +180,7 @@
 				SETTER('notify/warning', '@(Fill in both hours of "do not disturb", or none.)');
 				return;
 			}
-			var data = { name: model.name, email: model.email, status: model.status, statusemoji: model.statusemoji || '', dndfrom: dndfrom, dndto: dndto, timezone: FUNC.timezone(), password: model.password, photo: model.photo, theme: model.theme, language: model.language, isnotify: model.isnotify };
+			var data = { name: model.name, email: model.email, status: model.status, statusemoji: model.statusemoji || '', avatar: model.avatar || '', dndfrom: dndfrom, dndto: dndto, timezone: FUNC.timezone(), password: model.password, photo: model.photo, theme: model.theme, language: model.language, isnotify: model.isnotify };
 			exports.tapi('Account|save ERROR', data, function() {
 				SETTER('notify/success', '@(Saved.)');
 				exports.set('password', '');

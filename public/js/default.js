@@ -33,17 +33,22 @@ var AVATAR_COLORS = ['#1E6FD9', '#0F8A5F', '#B4580B', '#8E3BC2', '#C2255C', '#0B
 var AVATARS = {};
 
 // A person without a photo gets the avatar of the UserAvatar component: drawn once from the id (the same person
-// always has the same avatar, even with another name) and kept as an image for every list and bubble
-FUNC.avatarurl = function(user) {
+// always has the same avatar, even with another name) in the style the person chose (empty: chosen from the id)
+// and kept as an image for every list and bubble. "variant" draws another style (the choice in My account).
+FUNC.avatarurl = function(user, variant) {
 
 	if (!user || !user.id)
 		return '';
 
-	if (user.photo && (/^(\/photos\/|https?:\/\/)/).test(user.photo))
+	if (variant == null && user.photo && (/^(\/photos\/|https?:\/\/)/).test(user.photo))
 		return user.photo;
 
-	if (AVATARS[user.id])
-		return AVATARS[user.id];
+	if (variant == null)
+		variant = user.avatar || '';
+
+	var key = user.id + '|' + variant;
+	if (AVATARS[key])
+		return AVATARS[key];
 
 	var com = $('.avatar-factory').component();
 	if (!com || !com.setter) {
@@ -57,13 +62,15 @@ FUNC.avatarurl = function(user) {
 		return '';
 	}
 
+	com.config.variant = variant;
 	com.setter(user.id);
+	com.config.variant = '';
 	var svg = com.dom.innerHTML;
 	if (svg.indexOf('<svg') === -1)
 		return '';
 
-	AVATARS[user.id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-	return AVATARS[user.id];
+	AVATARS[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+	return AVATARS[key];
 };
 
 FUNC.avatar = function(user, size) {
@@ -379,35 +386,25 @@ FUNC.nav = function() {
 
 	SET('common.nav', nav);
 	SET('common.unread', unread);
-	FUNC.filtersidebar();
+	// The list is drawn again: the search of the side bar hides again what does not match
+	SETTER('search/search');
 	EMIT('messenger.nav');
 };
 
-FUNC.filtersidebar = function() {
-	var q = ($('.sidebarsearch').val() || '').toSearch();
-	$('.sidebar .thread').each(function() {
-		var el = $(this);
-		el.tclass('hidden', !!q && el.attrd('search').indexOf(q) === -1);
-	});
-};
-
-$(document).on('input', '.sidebarsearch', function() {
-	setTimeout2('sidebarsearch', function() {
-		FUNC.filtersidebar();
-		SET('common.sidebarq', ($('.sidebarsearch').val() || '').trim());
-	}, 100);
-});
-
-// Enter in the search of the side bar finds the text in every conversation
-$(document).on('keydown', '.sidebarsearch', function(e) {
-	if (e.key === 'Enter' && this.value.trim().length > 1) {
+// Enter in the search of the side bar finds the text in every conversation, Escape empties it
+$(document).on('keydown', '.sidebarsearch input', function(e) {
+	var q = (common.sidebarq || '').trim();
+	if (e.key === 'Enter' && q.length > 1) {
 		e.preventDefault();
 		FUNC.findall();
+	} else if (e.key === 'Escape' && q) {
+		e.preventDefault();
+		SET('common.sidebarq', '');
 	}
 });
 
 FUNC.findall = function() {
-	var q = ($('.sidebarsearch').val() || '').trim();
+	var q = (common.sidebarq || '').trim();
 	SET('formsearch.q', q);
 	SET('common.form', 'formsearch');
 	EXEC('formsearch/search');

@@ -21,6 +21,9 @@ T14n9kg2     : Hecho con Total.js
 Tudt5d9      : Es la cuenta creada en el primer arranque. Cambia ahora su correo y su contraseña.
 Txss8dv      : Cambiar la foto
 T17bbo07     : Quitar la foto
+Twmljsp      : Avatar
+T19jga0      : Se ve tu foto en lugar del avatar. Quita la foto para usar uno.
+Tzbc76       : Estilo del avatar
 T1m5f0q7     : Tu nombre, tu correo y tu contraseña se gestionan en OpenPlatform.
 T1fvl7       : Nombre
 T4ve9c       : Emoji del estado
@@ -43,6 +46,13 @@ T1qokrk4     : Aspecto
 Tf51h43      : Envíame un correo cada mañana si tengo mensajes sin leer
 T1j2ql       : Guardar
 Tccquo1      : Elige una imagen de 2 MB como mucho.
+T1otkkjv     : Automático
+T11zvtr1     : Mármol
+T1argd       : Cara
+T13jixu5     : Píxeles
+T15538hi     : Atardecer
+T1b0ieb      : Anillos
+Tm27q6l      : Bauhaus
 Txlmyo7      : Rellena las dos horas de «No molestar», o ninguna.
 T14u861z     : Guardado.
 Torfp4g      : Canales
