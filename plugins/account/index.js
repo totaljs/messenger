@@ -18,15 +18,21 @@ function login($) {
 }
 
 // Own sign in: the cookie holds the encrypted id of the person, bound to the browser
+// The sessions and the sign in count their failures apart: a visit before signing in is not a failure
+// (it was, and five visits blocked the sign in of a person who had not typed a password yet)
+var BAN_SESSION = 'session_';
+var BAN_LOGIN = 'login_';
+
 FUNC.authadmin = function($) {
 
-	if (BLOCKED($, 10)) {
+	var token = $.cookie(CONF.cookie);
+	if (!token) {
 		$.invalid();
 		return;
 	}
 
-	var token = $.cookie(CONF.cookie);
-	if (!token) {
+	// Only a cookie that is wrong counts (a forged one, or an old one of a removed person)
+	if (BLOCKED(BAN_SESSION + $.ip, 10)) {
 		$.invalid();
 		return;
 	}
@@ -35,10 +41,13 @@ FUNC.authadmin = function($) {
 	var user = session && session.expire > NOW ? MAIN.users[session.id] : null;
 
 	if (user && !user.isblocked && !user.isop) {
-		BLOCKED($, -1);
+		BLOCKED(BAN_SESSION + $.ip, -1);
 		$.success(user);
-	} else
+	} else {
+		// The browser stops sending a cookie that does not work
+		$.cookie(CONF.cookie, '', '-1 day');
 		$.invalid();
+	}
 };
 
 FUNC.signin = function($, user) {
@@ -58,7 +67,7 @@ NEWACTION('Account|login', {
 	input: '*email:String, *password:String',
 	action: function($, model) {
 
-		if (BLOCKED($, 5, '15 minutes')) {
+		if (BLOCKED(BAN_LOGIN + $.ip, 5, '15 minutes')) {
 			$.invalid('@(Too many attempts, try it again later)');
 			return;
 		}
@@ -76,7 +85,8 @@ NEWACTION('Account|login', {
 			return;
 		}
 
-		BLOCKED($, -1);
+		BLOCKED(BAN_LOGIN + $.ip, -1);
+		BLOCKED(BAN_SESSION + $.ip, -1);
 		FUNC.signin($, user);
 		$.success();
 	}
