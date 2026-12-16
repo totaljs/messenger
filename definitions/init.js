@@ -28,6 +28,7 @@ MAIN.ready = false;
 // Changes of the tables after the first version: database.sql creates them only in a new database
 var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid" text;' +
 	'ALTER TABLE "{0}"."tbl_thread" ADD COLUMN IF NOT EXISTS "dtread" timestamp;' +
+	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "preview" jsonb;' +
 	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_reaction" ("messageid" text NOT NULL, "userid" text NOT NULL, "emoji" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("messageid", "userid", "emoji"));';
 
 var USER_FIELDS = 'id,name,linker,email,password,salt,status,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
@@ -522,6 +523,25 @@ FUNC.send = async function(user, opt) {
 
 	!opt.id && FUNC.unread(user, conversation, message, recipients);
 	EMIT('messenger.message', message, user, conversation);
+
+	// The preview of the first link comes a moment later (secret messages have none: the site would learn of them)
+	var link = message.issecret ? '' : FUNC.firstlink(body);
+	var oldlink = opt.id && message.preview ? message.preview.link : '';
+	if (link !== oldlink && (link || message.preview)) {
+		var setpreview = function(preview) {
+			if (preview)
+				preview = { link: link, url: preview.url, title: preview.title, description: preview.description, site: preview.site, image: preview.image };
+			DATA.modify('tbl_message', { preview: preview ? JSON.stringify(preview) : null }).schema(CONF.schema).id(message.id).callback(ERROR('Messenger: preview'));
+			var update = { type: 'preview', threadid: message.threadid, messageid: message.id, preview: preview || null };
+			for (var userid of recipients)
+				FUNC.realtime_send(userid, update);
+		};
+		if (link)
+			FUNC.linkpreview(link, user.language || CONF.language || 'en', setpreview);
+		else
+			setpreview(null);
+	}
+
 	return message;
 };
 

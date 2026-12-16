@@ -84,6 +84,7 @@ CREATE TABLE "{0}"."tbl_message" (
 	"issecret" bool DEFAULT false,
 	"isedited" bool DEFAULT false,
 	"replyid" text,
+	"preview" jsonb,
 	"dtexpire" timestamp,
 	"dtupdated" timestamp,
 	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),

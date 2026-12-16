@@ -190,7 +190,7 @@ NEWACTION('Messages|list', {
 		}
 
 		var builder = DATA.find('tbl_message').schema(CONF.schema);
-		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,replyid,dtupdated,dtcreated');
+		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,replyid,preview,dtupdated,dtcreated');
 		builder.where('threadid', conversation.threadid);
 		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
 

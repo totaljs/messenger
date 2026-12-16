@@ -231,6 +231,10 @@ ON('message', function(msg) {
 			EMIT('messenger.read', msg);
 			break;
 
+		case 'preview':
+			EMIT('messenger.preview', msg);
+			break;
+
 		case 'typing':
 			EMIT('messenger.typing', msg);
 			break;

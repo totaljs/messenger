@@ -503,6 +503,7 @@
 				highlight: !mine && mentionsme(m.body),
 				reply: reply,
 				reactions: reactions,
+				preview: m.preview || null,
 				status: status,
 				seen: seen,
 				actions: mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']
@@ -541,6 +542,14 @@
 		exports.togglereaction = function(emoji, item) {
 			FUNC.wssend({ type: 'react', messageid: item.id, emoji: emoji });
 		};
+
+		ON('messenger.preview', function(msg) {
+			var item = messages.findItem('id', msg.messageid);
+			if (item) {
+				item.preview = msg.preview;
+				exports.render();
+			}
+		});
 
 		ON('messenger.read', function(msg) {
 			var conversation = common.current;
