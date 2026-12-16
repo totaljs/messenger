@@ -34,6 +34,8 @@ var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid
 	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dndto" text;' +
 	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dnduntil" timestamp;' +
 	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "timezone" text;' +
+	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_push" ("endpoint" text NOT NULL, "userid" text NOT NULL, "p256dh" text NOT NULL, "auth" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("endpoint"));' +
+	'CREATE INDEX IF NOT EXISTS "tbl_push_idx_user" ON "{0}"."tbl_push" ("userid");' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "ispinned" bool DEFAULT false;' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "pinnedby" text;' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "dtpinned" timestamp;' +
@@ -572,6 +574,7 @@ FUNC.send = async function(user, opt) {
 		FUNC.realtime_send(userid, msg);
 
 	!opt.id && FUNC.unread(user, conversation, message, recipients);
+	!opt.id && FUNC.push(user, conversation, message, recipients).catch(ERROR('Messenger: push'));
 	EMIT('messenger.message', message, user, conversation);
 
 	// The preview of the first link comes a moment later (secret messages have none: the site would learn of them)

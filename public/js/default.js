@@ -431,11 +431,71 @@ FUNC.togglesounds = function() {
 	SET('common.volume', value);
 };
 
+// ==================================
+// Web Push: notifications when the app is closed
+// ==================================
+
+FUNC.canpush = function() {
+	return !!(W.isSecureContext && navigator.serviceWorker && W.PushManager && W.Notification);
+};
+
+FUNC.pushsubscribe = function() {
+	if (!FUNC.canpush() || Notification.permission !== 'granted')
+		return;
+	navigator.serviceWorker.register('/sw.js').then(function(registration) {
+		return navigator.serviceWorker.ready.then(function() {
+			return registration.pushManager.getSubscription().then(function(subscription) {
+				if (subscription)
+					return subscription;
+				return new Promise(function(resolve, reject) {
+					TAPI('Push|key', function(response) {
+						if (!response || !response.key)
+							return reject();
+						var raw = atob(response.key.replace(/-/g, '+').replace(/_/g, '/'));
+						var key = new Uint8Array(raw.length);
+						for (var i = 0; i < raw.length; i++)
+							key[i] = raw.charCodeAt(i);
+						registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }).then(resolve, reject);
+					});
+				});
+			});
+		}).then(function(subscription) {
+			var json = subscription.toJSON();
+			TAPI('Push|subscribe', { endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth }, NOOP);
+		});
+	}).catch(NOOP);
+};
+
+FUNC.pushunsubscribe = function() {
+	if (!FUNC.canpush())
+		return;
+	navigator.serviceWorker.getRegistration('/').then(function(registration) {
+		return registration && registration.pushManager.getSubscription().then(function(subscription) {
+			if (subscription) {
+				TAPI('Push|unsubscribe', { endpoint: subscription.endpoint }, NOOP);
+				return subscription.unsubscribe();
+			}
+		});
+	}).catch(NOOP);
+};
+
+// A click on a notification of the service worker opens its conversation in this window
+navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', function(e) {
+	if (e.data && e.data.type === 'open' && typeof(e.data.url) === 'string' && e.data.url.indexOf(location.origin + '/') === 0)
+		REDIRECT(e.data.url.substring(location.origin.length));
+});
+
+// The subscription of this browser is renewed on every start (the push service may have changed it)
+ON('messenger.ready', function() {
+	common.notifications && FUNC.pushsubscribe();
+});
+
 FUNC.togglenotifications = function() {
 
 	if (common.notifications) {
 		localStorage.setItem('messenger.notifications', '0');
 		SET('common.notifications', false);
+		FUNC.pushunsubscribe();
 		return;
 	}
 
@@ -449,6 +509,7 @@ FUNC.togglenotifications = function() {
 		localStorage.setItem('messenger.notifications', is ? '1' : '0');
 		SET('common.notifications', is);
 		!is && SETTER('message/warning', TEXTS.notificationsblocked);
+		is && FUNC.pushsubscribe();
 	});
 };
 
@@ -513,6 +574,8 @@ FUNC.dndmenu = function(el) {
 };
 
 FUNC.logout = function() {
+	// This browser gets no more notifications of the person
+	FUNC.pushunsubscribe();
 	TAPI('Account|logout', function() {
 		try {
 			localStorage.removeItem(FUNC.draftkey());

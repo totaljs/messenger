@@ -113,6 +113,18 @@ CREATE TABLE "{0}"."tbl_thread" (
 	PRIMARY KEY ("userid", "targetid")
 );
 
+-- A browser of a person that receives Web Push notifications
+CREATE TABLE "{0}"."tbl_push" (
+	"endpoint" text NOT NULL,
+	"userid" text NOT NULL,
+	"p256dh" text NOT NULL,
+	"auth" text NOT NULL,
+	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("endpoint")
+);
+
+CREATE INDEX "tbl_push_idx_user" ON "{0}"."tbl_push" ("userid");
+
 -- One emoji of one person on one message
 CREATE TABLE "{0}"."tbl_reaction" (
 	"messageid" text NOT NULL,
