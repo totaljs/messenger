@@ -213,7 +213,10 @@ button { font-family: inherit; }
 .composer-box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus), 0 2px 10px rgba(16, 24, 40, 0.06); }
 .composer-input { display: block; }
 .composer-input .ui-mentioninput-label { display: none; }
-.composer-input .ui-mentioninput-field { border: 0 !important; box-shadow: none !important; background: transparent; }
+.composer-input .ui-mentioninput-field, .ui-dark .composer-input .ui-mentioninput-field { border: 0 !important; box-shadow: none !important; background: transparent; }
+/* The box marks the focus: the field inside has no border, ring or outline of its own */
+.composer-input .ui-mentioninput-input, .composer-input .ui-mentioninput-input:focus, .ui-dark .composer-input .ui-mentioninput-input { border-color: transparent; box-shadow: none; outline: none; }
+.composer-input .ui-mentioninput-input, .composer-input .ui-mentioninput-backdrop { font-size: 15px; }
 .composer-input textarea { max-height: 240px; }
 .composer-tools { display: flex; align-items: center; gap: 2px; padding: 2px 6px 6px; }
 .button-send { margin-left: auto; width: 36px; height: 36px; border: 0; border-radius: 50%; background-color: var(--color); color: #FFF; font-size: 16px; cursor: pointer; }
