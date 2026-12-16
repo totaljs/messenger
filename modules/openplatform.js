@@ -73,10 +73,8 @@ ON('ready', function() {
 			OpenPlatform.permissions.push.apply(OpenPlatform.permissions, item.permissions);
 	}
 
-	// UI components
-	// UI components: only the ones the app uses, in one file downloaded at the start (ChatThread v2 is still a copy
-	// in public/components/ until componentator.com has its last version)
-	COMPONENTATOR('ui', 'exec,locale,errorhandler,loading,message,approve,notify,prompt,menu,miniform,page,input,validate,enter,markdown,websocket,sounds,nativenotifications,faviconunread,emojipicker,imageviewer,mentioninput,directory,clipboard,useravatar,search,searchinput', true, 'darkmode=1');
+	// UI components: only the ones the app uses, in one file downloaded at the start
+	COMPONENTATOR('ui', 'exec,locale,errorhandler,loading,message,approve,notify,prompt,menu,miniform,page,input,validate,enter,markdown,websocket,sounds,nativenotifications,faviconunread,emojipicker,imageviewer,mentioninput,directory,clipboard,useravatar,search,searchinput,chatthread', true, 'darkmode=1');
 
 	FUNC.reconfigure();
 
