@@ -586,7 +586,9 @@ FUNC.send = async function(user, opt) {
 		for (var userid of recipients)
 			FUNC.realtime_send(userid, info);
 		// Answers in a thread are not unread messages of the conversation: only its followers hear of them
-		FUNC.push(user, conversation, message, recipients.filter(n => followers.indexOf(n) !== -1), true).catch(ERROR('Messenger: push'));
+		var following = recipients.filter(n => followers.indexOf(n) !== -1);
+		FUNC.follow(user.id, parent.id, conversation.threadid, following, message.dtcreated).catch(ERROR('Messenger: follow'));
+		FUNC.push(user, conversation, message, following, true).catch(ERROR('Messenger: push'));
 	} else if (!opt.id) {
 		FUNC.unread(user, conversation, message, recipients);
 		FUNC.push(user, conversation, message, recipients).catch(ERROR('Messenger: push'));
@@ -769,6 +771,49 @@ FUNC.react = async function(user, messageid, emoji) {
 	var msg = { type: 'reaction', threadid: message.threadid, messageid: message.id, reactions: reactions };
 	for (var userid of FUNC.recipients(user, conversation))
 		FUNC.realtime_send(userid, msg);
+};
+
+// Removes a message: the author or an administrator. A message with a thread goes with its answers.
+// The favorites stay: they are copies the people keep.
+FUNC.remove = async function(user, messageid) {
+
+	if (!user || user.isblocked)
+		throw 401;
+
+	if (typeof(messageid) !== 'string')
+		throw 400;
+
+	var message = await DATA.read('tbl_message').schema(CONF.schema).fields('id,threadid,userid,parentid,ispinned').id(messageid).promise();
+	var conversation = message ? FUNC.conversationbythread(user, message.threadid) : null;
+	if (!conversation)
+		throw 404;
+
+	if (message.userid !== user.id && !user.issa)
+		throw 401;
+
+	var removed = await DATA.query('DELETE FROM "{0}"."tbl_message" WHERE id=$1 OR parentid=$1 RETURNING id'.format(CONF.schema), [message.id]).promise();
+	var ids = removed.map(n => n.id);
+
+	if (ids.length)
+		await DATA.query('DELETE FROM "{0}"."tbl_reaction" WHERE messageid=ANY($1)'.format(CONF.schema), [ids]).promise();
+
+	var recipients = FUNC.recipients(user, conversation);
+	var msg = { type: 'remove', threadid: message.threadid, messageid: message.id, parentid: message.parentid || null, ids: ids, ispinned: !!message.ispinned };
+	for (var userid of recipients)
+		FUNC.realtime_send(userid, msg);
+
+	if (message.parentid) {
+		// One answer less, the last one may be older now
+		var counted = await DATA.query('UPDATE "{0}"."tbl_message" SET replies=GREATEST(COALESCE(replies,0)-1,0), dtreplied=(SELECT MAX(dtcreated) FROM "{0}"."tbl_message" WHERE parentid=$1) WHERE id=$1 RETURNING replies, dtreplied'.format(CONF.schema), [message.parentid]).promise();
+		if (counted.length) {
+			var info = { type: 'replies', threadid: message.threadid, messageid: message.parentid, replies: counted[0].replies, dtreplied: counted[0].dtreplied, userid: user.id };
+			for (var userid of recipients)
+				FUNC.realtime_send(userid, info);
+		}
+	} else
+		await FUNC.unfollow(message.id);
+
+	EMIT('messenger.remove', message, user, conversation);
 };
 
 // Pins or unpins a message for everybody in the conversation (50 pinned messages at most)

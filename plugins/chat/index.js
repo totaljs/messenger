@@ -121,6 +121,18 @@ function socket($) {
 				});
 				break;
 
+			// The person sees the open thread: its new answers are read
+			case 'threadread':
+				typeof(msg.parentid) === 'string' && FUNC.followread(user.id, msg.parentid).catch(ERROR('Messenger: follow'));
+				break;
+
+			// Removes an own message (an administrator any message)
+			case 'remove':
+				FUNC.remove(user, msg.messageid).catch(function(e) {
+					client.send({ type: 'error', error: socketerror(user, e) });
+				});
+				break;
+
 			case 'send':
 				msg.mobile = client.mobile;
 				FUNC.send(user, msg).catch(function(e) {
@@ -166,10 +178,17 @@ function socket($) {
 
 // The person reads a conversation: no unread messages, a direct one is shown in the list
 // A text for the person in their language, or the number of the error
+// The error of a socket message in words the person understands
 function socketerror(user, e) {
+	var language = user.language || CONF.language || '';
 	if (typeof(e) === 'string')
-		return TRANSLATE(user.language || CONF.language || '', e);
-	return typeof(e) === 'number' ? e : 500;
+		return TRANSLATE(language, e);
+	if (e === 401)
+		return TRANSLATE(language, '@(You cannot do this.)');
+	if (e === 404)
+		return TRANSLATE(language, '@(The message is not there anymore.)');
+	e instanceof Error && ERROR('Messenger: socket')(e);
+	return TRANSLATE(language, '@(Something went wrong. Try it again.)');
 }
 
 function read(user, conversation) {
@@ -320,6 +339,9 @@ NEWACTION('Messages|thread', {
 
 		var items = await builder.promise($);
 		items.reverse();
+
+		// The answers are seen now
+		await FUNC.followread(user.id, parent.id);
 
 		var reactions = await FUNC.reactions([parent.id].concat(items.map(m => m.id)));
 		parent.reactions = reactions[parent.id] || null;

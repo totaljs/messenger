@@ -117,6 +117,18 @@ CREATE TABLE "{0}"."tbl_thread" (
 	PRIMARY KEY ("userid", "targetid")
 );
 
+-- A thread a person follows: they wrote its message, answered or were mentioned; "unread" are the new answers
+CREATE TABLE "{0}"."tbl_follow" (
+	"userid" text NOT NULL,
+	"parentid" text NOT NULL,
+	"threadid" text,
+	"unread" int4 DEFAULT 0,
+	"dtreplied" timestamp,
+	PRIMARY KEY ("userid", "parentid")
+);
+
+CREATE INDEX "tbl_follow_idx_parent" ON "{0}"."tbl_follow" ("parentid");
+
 -- A browser of a person that receives Web Push notifications
 CREATE TABLE "{0}"."tbl_push" (
 	"endpoint" text NOT NULL,

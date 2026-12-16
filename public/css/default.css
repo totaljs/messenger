@@ -149,6 +149,7 @@ button { font-family: inherit; }
 
 .sidebar-menu { border-top: 1px solid var(--border); padding: 8px; }
 .sidebar-menu ul { list-style: none; margin: 0; padding: 0; }
+.sidebar-menu .menu-name { flex: 1; min-width: 0; }
 .sidebar-menu a, .sidebar-menu button { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: var(--sidebartext2) !important; text-decoration: none; padding: 7px 10px; border-radius: 8px; font-size: 14px; cursor: pointer; text-align: left; }
 .sidebar-menu a:hover, .sidebar-menu button:hover { background-color: var(--sidebarhover); color: var(--sidebartext) !important; }
 .sidebar-menu a.selected { background-color: var(--sidebaractive); color: var(--sidebaractivetext) !important; font-weight: 600; }
@@ -426,3 +427,15 @@ button { font-family: inherit; }
 @media (forced-colors: active) {
 	.avatar-style.selected { border-color: Highlight; }
 }
+
+/* Threads I follow */
+.followlist { list-style: none; margin: 0; padding: 0; }
+.follow { border-bottom: 1px solid var(--border); }
+.follow > button { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.follow > button:hover { background-color: var(--bg2); }
+.follow > button:focus-visible { outline: 2px solid var(--color); outline-offset: -2px; }
+.follow-content { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.follow-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.follow-meta { display: flex; align-items: center; gap: 6px; color: var(--color); font-size: 13px; font-weight: 600; }
+.follow.hasunread .follow-text { font-weight: 600; }
+.follow .badge { align-self: center; }

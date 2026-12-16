@@ -249,6 +249,10 @@ ON('message', function(msg) {
 	switch (msg.type) {
 
 		case 'init':
+			TAPI('Threads|count', function(response) {
+				common.followunread = response && response.unread || 0;
+				FUNC.menu();
+			});
 			common.threads = {};
 			for (var thread of msg.threads)
 				common.threads[thread.targetid] = thread;
@@ -296,6 +300,17 @@ ON('message', function(msg) {
 
 		case 'replies':
 			EMIT('messenger.replies', msg);
+			break;
+
+		case 'remove':
+			EMIT('messenger.remove', msg);
+			break;
+
+		// New answers in the threads the person follows
+		case 'follows':
+			common.followunread = msg.unread || 0;
+			FUNC.menu();
+			EMIT('messenger.follows');
 			break;
 
 		case 'typing':
@@ -346,7 +361,7 @@ FUNC.isadmin = function() {
 
 FUNC.menu = function() {
 	var menu = [];
-	var keys = ['tasks', 'favorites'];
+	var keys = ['tasks', 'threads', 'favorites'];
 	if (FUNC.isadmin())
 		keys.push('users', 'channels', 'settings');
 	keys.push('account');
@@ -354,6 +369,8 @@ FUNC.menu = function() {
 		var item = CLONE(TEXTS.menu[key]);
 		item.id = key;
 		item.active = common.page === key;
+		if (key === 'threads')
+			item.badge = common.followunread || 0;
 		menu.push(item);
 	}
 	SET('common.menu', menu);
@@ -730,6 +747,7 @@ NAV.clientside('.jR');
 
 ROUTE('/', () => FUNC.showpage('tasks'), 'ready');
 ROUTE('/favorites/', () => FUNC.showpage('favorites'), 'ready');
+ROUTE('/threads/', () => FUNC.showpage('threads'), 'ready');
 ROUTE('/account/', () => FUNC.showpage('account'), 'ready');
 ROUTE('/admin/people/', () => FUNC.showpage(FUNC.isadmin() ? 'users' : 'tasks'), 'ready');
 ROUTE('/admin/channels/', () => FUNC.showpage(FUNC.isadmin() ? 'channels' : 'tasks'), 'ready');

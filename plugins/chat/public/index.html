@@ -64,7 +64,7 @@
 				</ui-bind></h2>
 				<button class="iconbutton exec" data-exec="chat/closethread" title="@(Close the thread)"><i class="ti ti-times" aria-hidden="true"></i><span class="sr">@(Close the thread)</span></button>
 			</header>
-			<ui-component name="chatthread" path="chat.threadview" config="height:0;group:5;label:@(Answers of the thread);empty:@(No answers yet.);placeholder:@(Answer in the thread);button:@(Send);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text);action:?/threadaction;open:?/openfile;react:?/togglereaction;send:?/threadsend" class="threadlog"></ui-component>
+			<ui-component name="chatthread" path="chat.threadview" config="height:0;group:5;label:@(Answers of the thread);empty:@(No answers yet.);placeholder:@(Answer in the thread);button:@(Send);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),remove|ti ti-trash|@(Remove);action:?/threadaction;open:?/openfile;react:?/togglereaction;send:?/threadsend" class="threadlog"></ui-component>
 		</section>
 	</ui-bind>
 
@@ -77,7 +77,7 @@
 	</div>
 
 	<div class="messages">
-		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),pin|ti ti-pin|@(Pin for everybody),unpin|ti ti-pin|@(Unpin),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread),thread|ti ti-comments|@(Answer in a thread);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply;thread:?/openthread" class="chatlog"></ui-component>
+		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),pin|ti ti-pin|@(Pin for everybody),unpin|ti ti-pin|@(Unpin),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread),thread|ti ti-comments|@(Answer in a thread),remove|ti ti-trash|@(Remove);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply;thread:?/openthread" class="chatlog"></ui-component>
 	</div>
 
 	<div class="composer">
@@ -555,7 +555,7 @@
 				thread: m.replies && !m.parentid ? { count: m.replies, text: m.replies === 1 ? '@(1 answer)' : '@({0} answers)'.format(m.replies), title: m.dtreplied ? ('@(last)' + ' ' + Thelpers.dndtime(m.dtreplied)) : '' } : null,
 				status: status,
 				seen: seen,
-				actions: (mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']).concat(m.issecret ? [] : [m.ispinned ? 'unpin' : 'pin', 'thread'])
+				actions: (mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']).concat(m.issecret ? [] : [m.ispinned ? 'unpin' : 'pin', 'thread']).concat(mine || FUNC.isadmin() ? ['remove'] : [])
 			};
 		};
 
@@ -585,7 +585,7 @@
 				var item = toitem(m);
 				// The answers are below: no button, no actions of the conversation
 				item.thread = null;
-				item.actions = ['react', 'favorite', 'copy'];
+				item.actions = ['react', 'favorite', 'copy'].concat(m.userid === common.me.id || FUNC.isadmin() ? ['remove'] : []);
 				return item;
 			}));
 		};
@@ -644,6 +644,36 @@
 		ON('messenger.avatars', function() {
 			exports.render();
 			exports.renderthread();
+		});
+
+		// Removes a message (and the answers of its thread) after a question
+		exports.remove = function(id) {
+			var item = findmessage(id);
+			if (!item)
+				return;
+			var text = item.parentid || !item.replies ? '@(Remove this message? It cannot be undone.)' : '@(Remove this message and the answers of its thread? It cannot be undone.)';
+			SETTER('approve/show', text, '"ti ti-trash" @(Remove)', function() {
+				FUNC.wssend({ type: 'remove', messageid: id });
+			});
+		};
+
+		ON('messenger.remove', function(msg) {
+			var conversation = common.current;
+			if (!conversation || common.page !== 'chat' || msg.threadid !== threadid(conversation))
+				return;
+			if (openthread) {
+				if (msg.ids.indexOf(openthread.parent.id) !== -1) {
+					exports.closethread();
+					SETTER('notify/warning', '@(The message of the thread was removed.)');
+				} else {
+					openthread.items = openthread.items.filter(m => msg.ids.indexOf(m.id) === -1);
+					exports.renderthread();
+				}
+			}
+			var count = messages.length;
+			messages = messages.filter(m => msg.ids.indexOf(m.id) === -1);
+			count !== messages.length && exports.render();
+			msg.ispinned && exports.loadpins();
 		});
 
 		ON('messenger.replies', function(msg) {
@@ -767,8 +797,10 @@
 					if (answer) {
 						answer.body = message.body;
 						answer.isedited = message.isedited;
-					} else if (!edited)
+					} else if (!edited) {
 						openthread.items.push(message);
+						!document.hidden && message.userid !== common.me.id && FUNC.wssend({ type: 'threadread', parentid: openthread.parent.id });
+					}
 					exports.renderthread();
 				}
 				return;

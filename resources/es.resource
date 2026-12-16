@@ -67,6 +67,9 @@ T14f871g     : Quitar
 Tg2a5id      : ¿Quitar este canal? Nadie volverá a verlo ni a ver sus mensajes.
 T1rma1gu     : Quitado.
 T18znc       : Chat
+Twf2xnb      : No puedes hacer esto.
+T1tjyxac     : El mensaje ya no está.
+T1vnnq1x     : Algo ha fallado. Inténtalo otra vez.
 T1qytlf6     : Archivos de la conversación
 T10a042g     : Imágenes
 T1cqvdzs     : Documentos
@@ -165,6 +168,9 @@ T1degrah     : editado
 Tbu7hjh      : 1 respuesta
 T11djb6l     : {0} respuestas
 T1z1cm       : la última
+Tn811vk      : ¿Quitar este mensaje? No se puede deshacer.
+T1dp3n1k     : ¿Quitar este mensaje y las respuestas de su hilo? No se puede deshacer.
+Tl7o06j      : Se ha quitado el mensaje del hilo.
 T1nwhlnf     : El mensaje ya no está en la conversación.
 T1xl0925     : Espera a que se suban los archivos.
 T1vkf4sp     : Estos archivos pasan de 20 MB:
@@ -192,6 +198,11 @@ T1eo1        : Añadir
 T14cnlcg     : Quitar la tarea
 T1gickbx     : Las tareas terminadas desaparecen a los 7 días.
 Twyxmld      : No tienes tareas. Añade la primera arriba.
+T5einwp      : Hilos
+T1m9sl2r     : Los hilos que empezaste, en los que respondiste o en los que te mencionaron. La respuesta más reciente primero.
+T1l0lcvp     : respuestas
+T4mqn79      : respuestas nuevas
+T1mo6ooy     : Todavía no sigues ningún hilo. Responde a un mensaje en un hilo y aparecerá aquí.
 T13h68q7     : Personas
 T1lwczw3     : Añadir una persona
 Tdfplqh      : Puesto

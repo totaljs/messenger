@@ -156,7 +156,7 @@
 					<script type="text/html">
 						<ul>
 							{{ foreach m in value }}
-							<li><a href="{{ m.url }}" class="jR{{ if m.active }} selected{{ fi }}"{{ if m.active }} aria-current="page"{{ fi }}><i class="{{ m.icon }}" aria-hidden="true"></i>{{ m.name }}</a></li>
+							<li><a href="{{ m.url }}" class="jR{{ if m.active }} selected{{ fi }}"{{ if m.active }} aria-current="page"{{ fi }}><i class="{{ m.icon }}" aria-hidden="true"></i><span class="menu-name">{{ m.name }}</span>{{ if m.badge }}<span class="badge" aria-hidden="true">{{ m.badge }}</span><span class="sr">, {{ m.badge }} @(new answers)</span>{{ fi }}</a></li>
 							{{ end }}
 							<li><button class="exec" data-exec="FUNC.logout"><i class="ti ti-power-off" aria-hidden="true"></i>@(Sign out)</button></li>
 						</ul>
@@ -168,6 +168,7 @@
 		<main class="content" id="main" tabindex="-1">
 			<button class="iconbutton menubutton exec" data-exec="FUNC.togglemenu" aria-label="@(Show the conversations)"><i class="ti ti-bars" aria-hidden="true"></i></button>
 			<ui-component name="page" path="common.page" config="if:tasks;url:/_tasks/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+			<ui-component name="page" path="common.page" config="if:threads;url:/_threads/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
 			<ui-component name="page" path="common.page" config="if:favorites;url:/_favorites/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
 			<ui-component name="page" path="common.page" config="if:chat;url:/_chat/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
 			<ui-component name="page" path="common.page" config="if:account;url:/_account/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
@@ -215,6 +216,7 @@
 		TEXTS.dndschedule = '@(Every day at the same hours...)';
 		TEXTS.menu = {
 			tasks: { name: '@(My tasks)', icon: 'ti ti-check-circle', url: '/' },
+			threads: { name: '@(Threads)', icon: 'ti ti-comments', url: '/threads/' },
 			favorites: { name: '@(Favorites)', icon: 'ti ti-heart', url: '/favorites/' },
 			users: { name: '@(People)', icon: 'ti ti-users', url: '/admin/people/' },
 			channels: { name: '@(Channels)', icon: 'ti ti-hashtag', url: '/admin/channels/' },
