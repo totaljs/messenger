@@ -876,7 +876,9 @@ FUNC.opnotify = function(target, user, message) {
 		return;
 
 	var model = {};
-	model.body = TRANSLATE(FUNC.language(target), '@(New message from {0}: {1})').format(user.name, message.body ? message.body.max(100) : '');
+	// Plain text: the mentions by their names, without the marks of Markdown
+	var text = (message.body || '').replace(/@\[((?:\\.|[^\]\\])*)\]\((?:\\.|[^)\\])*\)/g, '@$1').replace(/[*_~`>#]/g, '').replace(/\s+/g, ' ').trim();
+	model.body = TRANSLATE(FUNC.language(target), '@(New message from {0}: {1})').format(user.name, text.max(100));
 	model.path = '/users/' + user.linker + '/';
 	model.icon = CONF.icon;
 	model.color = CONF.color;

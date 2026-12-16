@@ -579,7 +579,7 @@
 
 			if (m.reply) {
 				var author = FUNC.user(m.reply.userid);
-				reply = { id: m.reply.id, name: author ? author.name : '@(Removed person)', text: FUNC.shorten(FUNC.mentionstext(m.reply.body), 120) || m.reply.file || '' };
+				reply = { id: m.reply.id, name: author ? author.name : '@(Removed person)', text: FUNC.shorten(FUNC.plaintext(m.reply.body), 120) || m.reply.file || '' };
 			}
 
 			if (m.reactions) {
@@ -837,7 +837,7 @@
 			if (!item)
 				return;
 			var user = FUNC.user(item.userid) || EMPTYOBJECT;
-			var text = FUNC.shorten(FUNC.mentionstext(item.body), 120) || (item.files && item.files.length ? item.files[0].name : '');
+			var text = FUNC.shorten(FUNC.plaintext(item.body), 120) || (item.files && item.files.length ? item.files[0].name : '');
 			exports.set('editing', null);
 			exports.set('replying', { id: id, name: user.name, text: text });
 			exports.element.find('.composer-main .ui-mentioninput-input').focus();
@@ -1161,7 +1161,7 @@
 					var by = FUNC.user(m.pinnedby) || EMPTYOBJECT;
 					m.name = user.name || '@(Removed person)';
 					m.by = by.name || '';
-					m.text = FUNC.shorten(FUNC.mentionstext(m.body), 200) || (m.files && m.files.length ? m.files[0].name : '');
+					m.text = FUNC.shorten(FUNC.plaintext(m.body), 200) || (m.files && m.files.length ? m.files[0].name : '');
 					m.dtcreated = new Date(m.dtcreated);
 				}
 				exports.set('pins', response);

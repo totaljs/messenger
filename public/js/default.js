@@ -160,6 +160,18 @@ FUNC.mentionstext = function(body) {
 	});
 };
 
+// One message as plain text for the previews (pins, replies, notifications, search): without the marks of Markdown
+FUNC.plaintext = function(body) {
+	return FUNC.mentionstext(body)
+		.replace(/```[^\n]*\n?/g, '')
+		.replace(/`([^`]*)`/g, '$1')
+		.replace(/(\*\*|__)(.+?)\1/g, '$2')
+		.replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?=[^\w*]|$)/g, '$1$2')
+		.replace(/~~(.+?)~~/g, '$1')
+		.replace(/^\s*(?:[-*+]|\d+\.|>|#{1,6})\s+/gm, '')
+		.replace(/\[([^\]]*)\]\((?:[^)]*)\)/g, '$1');
+};
+
 FUNC.markdown = function(body) {
 
 	var mentions = [];
@@ -482,7 +494,7 @@ FUNC.incoming = function(message, edited) {
 		var author = FUNC.user(message.userid);
 		var channel = kind === 'channel' ? common.channels.findItem('id', targetid) : null;
 		var title = channel ? TEXTS.newmessagein.format(channel.name) : TEXTS.newmessage.format(author ? author.name : '');
-		var body = FUNC.shorten(FUNC.mentionstext(message.body), 120) || TEXTS.file;
+		var body = FUNC.shorten(FUNC.plaintext(message.body), 120) || TEXTS.file;
 		SETTER('nativenotifications/show', title, body, function() {
 			W.focus();
 			REDIRECT(channel ? ('/channels/' + channel.linker + '/') : ('/users/' + author.linker + '/'));

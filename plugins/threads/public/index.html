@@ -41,7 +41,7 @@
 			exports.tapi('Threads|list ERROR', function(response) {
 				for (var m of response) {
 					m.author = FUNC.user(m.userid) || { id: m.userid, name: '@(Removed person)' };
-					m.text = FUNC.shorten(FUNC.mentionstext(m.body), 160) || (m.files && m.files.length ? m.files.map(n => n.name).join(', ') : '');
+					m.text = FUNC.shorten(FUNC.plaintext(m.body), 160) || (m.files && m.files.length ? m.files.map(n => n.name).join(', ') : '');
 				}
 				exports.set('items', response);
 			});

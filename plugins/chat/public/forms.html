@@ -173,7 +173,7 @@
 					var user = FUNC.user(m.userid) || EMPTYOBJECT;
 					m.author = user.name || '@(Removed person)';
 					m.dtcreated = new Date(m.dtcreated);
-					m.html = mark(FUNC.shorten(FUNC.mentionstext(m.body), 240) || (m.files && m.files.length ? m.files.map(f => f.name).join(', ') : ''), words);
+					m.html = mark(FUNC.shorten(FUNC.plaintext(m.body), 240) || (m.files && m.files.length ? m.files.map(f => f.name).join(', ') : ''), words);
 				}
 				exports.set({ q: q, items: response, loading: false, done: true });
 				setTimeout(() => input && input.focus(), 50);
