@@ -25,6 +25,35 @@
 	</nav>
 </ui-component>
 
+<ui-component name="miniform" path="common.form" config="if:formpins;icon:ti ti-pin;title:@(Pinned messages);closeesc:1;closeoutside:1;width:560" class="hidden" plugin="formpins">
+	<div class="padding">
+		<ui-bind path="chat.pins" config="template" class="block">
+			<script type="text/html">
+				{{ if value && value.length }}
+				<ul class="pinslist">
+					{{ foreach m in value }}
+					<li>
+						<div class="pinslist-head"><b>{{ m.name }}</b><span class="gray">{{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span></div>
+						<p>{{ m.text }}</p>
+						<div class="pinslist-tools">
+							{{ if m.by }}<span class="gray"><i class="ti ti-pin" aria-hidden="true"></i>@(Pinned by) {{ m.by }}</span>{{ fi }}
+							<button class="link exec" data-exec="formpins/go" data-id="{{ m.id }}">@(Go to the message)</button>
+							<button class="link exec" data-exec="formpins/unpin" data-id="{{ m.id }}">@(Unpin)</button>
+						</div>
+					</li>
+					{{ end }}
+				</ul>
+				{{ else }}
+				<p class="emptytext">@(Nothing is pinned here. Pin a message from its menu.)</p>
+				{{ fi }}
+			</script>
+		</ui-bind>
+	</div>
+	<nav>
+		<button name="cancel">@(Close)</button>
+	</nav>
+</ui-component>
+
 <ui-component name="miniform" path="common.form" config="if:formhelp;icon:ti ti-question-circle;title:@(Formatting of messages);closeesc:1;closeoutside:1;width:560" class="hidden">
 	<div class="padding help-markdown">
 		<p>@(Messages are written in Markdown:)</p>
@@ -47,6 +76,19 @@
 </ui-component>
 
 <script>
+
+	PLUGIN('formpins', function(exports) {
+
+		exports.go = function(el) {
+			SET('common.form', '');
+			EXEC('chat/gotomessage', el.attrd('id'));
+		};
+
+		exports.unpin = function(el) {
+			FUNC.wssend({ type: 'pin', messageid: el.attrd('id') });
+		};
+
+	});
 
 	PLUGIN('formfiles', function(exports) {
 

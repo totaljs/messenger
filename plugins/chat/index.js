@@ -107,17 +107,24 @@ function socket($) {
 				}
 				break;
 
+			// Pins a message for everybody, or unpins it
+			case 'pin':
+				FUNC.pin(user, msg.messageid).catch(function(e) {
+					client.send({ type: 'error', error: socketerror(user, e) });
+				});
+				break;
+
 			// Adds or takes away a reaction
 			case 'react':
 				FUNC.react(user, msg.messageid, msg.emoji).catch(function(e) {
-					client.send({ type: 'error', error: typeof(e) === 'string' || typeof(e) === 'number' ? e : 500 });
+					client.send({ type: 'error', error: socketerror(user, e) });
 				});
 				break;
 
 			case 'send':
 				msg.mobile = client.mobile;
 				FUNC.send(user, msg).catch(function(e) {
-					client.send({ type: 'error', ref: msg.ref, error: typeof(e) === 'string' || typeof(e) === 'number' ? e : 500 });
+					client.send({ type: 'error', ref: msg.ref, error: socketerror(user, e) });
 				});
 				break;
 
@@ -158,6 +165,13 @@ function socket($) {
 }
 
 // The person reads a conversation: no unread messages, a direct one is shown in the list
+// A text for the person in their language, or the number of the error
+function socketerror(user, e) {
+	if (typeof(e) === 'string')
+		return TRANSLATE(user.language || CONF.language || '', e);
+	return typeof(e) === 'number' ? e : 500;
+}
+
 function read(user, conversation) {
 	FUNC.markread(user, conversation);
 	var thread = FUNC.thread(user.id, conversation.targetid);
@@ -190,7 +204,7 @@ NEWACTION('Messages|list', {
 		}
 
 		var builder = DATA.find('tbl_message').schema(CONF.schema);
-		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,replyid,preview,dtupdated,dtcreated');
+		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,replyid,preview,ispinned,dtupdated,dtcreated');
 		builder.where('threadid', conversation.threadid);
 		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
 
@@ -225,6 +239,32 @@ NEWACTION('Messages|list', {
 		}
 
 		$.callback({ items: items, more: items.length === PAGE, reads: FUNC.reads(user, conversation) });
+	}
+});
+
+NEWACTION('Messages|pins', {
+	name: 'Pinned messages of a conversation',
+	route: '+API ?',
+	input: '*kind:{channel|user}, *id:String',
+	user: true,
+	action: async function($, model) {
+
+		var user = FUNC.me($);
+		var conversation = FUNC.conversation(user, model.kind, model.id);
+
+		if (!conversation) {
+			$.invalid(404);
+			return;
+		}
+
+		var builder = DATA.find('tbl_message').schema(CONF.schema);
+		builder.fields('id,userid,body,files,pinnedby,dtpinned,dtcreated');
+		builder.where('threadid', conversation.threadid);
+		builder.where('ispinned', true);
+		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
+		builder.sort('dtpinned', true);
+		builder.take(50);
+		$.callback(await builder.promise($));
 	}
 });
 

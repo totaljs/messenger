@@ -29,6 +29,10 @@ MAIN.ready = false;
 var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid" text;' +
 	'ALTER TABLE "{0}"."tbl_thread" ADD COLUMN IF NOT EXISTS "dtread" timestamp;' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "preview" jsonb;' +
+	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "ispinned" bool DEFAULT false;' +
+	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "pinnedby" text;' +
+	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "dtpinned" timestamp;' +
+	'CREATE INDEX IF NOT EXISTS "tbl_message_idx_pinned" ON "{0}"."tbl_message" ("threadid") WHERE "ispinned"=true;' +
 	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_reaction" ("messageid" text NOT NULL, "userid" text NOT NULL, "emoji" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("messageid", "userid", "emoji"));';
 
 var USER_FIELDS = 'id,name,linker,email,password,salt,status,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
@@ -683,6 +687,38 @@ FUNC.react = async function(user, messageid, emoji) {
 
 	var reactions = (await FUNC.reactions([message.id]))[message.id] || [];
 	var msg = { type: 'reaction', threadid: message.threadid, messageid: message.id, reactions: reactions };
+	for (var userid of FUNC.recipients(user, conversation))
+		FUNC.realtime_send(userid, msg);
+};
+
+// Pins or unpins a message for everybody in the conversation (50 pinned messages at most)
+FUNC.pin = async function(user, messageid) {
+
+	if (!user || user.isblocked)
+		throw 401;
+
+	if (typeof(messageid) !== 'string')
+		throw 400;
+
+	var message = await DATA.read('tbl_message').schema(CONF.schema).fields('id,threadid,ispinned,issecret').id(messageid).promise();
+	var conversation = message ? FUNC.conversationbythread(user, message.threadid) : null;
+	if (!conversation)
+		throw 404;
+
+	// A secret message goes away in a day: it is not pinned
+	if (message.issecret && !message.ispinned)
+		throw 400;
+
+	var pinned = !message.ispinned;
+	if (pinned) {
+		var count = await DATA.count('tbl_message').schema(CONF.schema).where('threadid', message.threadid).where('ispinned', true).promise();
+		if ((count && count.count != null ? +count.count : +count) >= 50)
+			throw '@(A conversation has 50 pinned messages at most.)';
+	}
+
+	await DATA.modify('tbl_message', { ispinned: pinned, pinnedby: pinned ? user.id : null, dtpinned: pinned ? NOW : null }).schema(CONF.schema).id(message.id).promise();
+
+	var msg = { type: 'pin', threadid: message.threadid, messageid: message.id, ispinned: pinned, userid: user.id };
 	for (var userid of FUNC.recipients(user, conversation))
 		FUNC.realtime_send(userid, msg);
 };

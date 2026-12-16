@@ -37,6 +37,19 @@
 		</div>
 	</header>
 
+	<ui-bind path="chat.pins" config="template" class="block">
+		<script type="text/html">
+			{{ if value && value.length }}
+			<button class="pins-bar exec" data-exec="chat/showpins">
+				<i class="ti ti-pin" aria-hidden="true"></i>
+				<b>{{ if value.length === 1 }}@(1 pinned){{ else }}{{ value.length }} @(pinned){{ fi }}</b>
+				<span class="hellip">{{ value[0].text }}</span>
+				<i class="ti ti-angle-right pins-more" aria-hidden="true"></i>
+			</button>
+			{{ fi }}
+		</script>
+	</ui-bind>
+
 	<ui-bind path="chat.searching" config="show" class="hidden search-banner block" role="status">
 		<i class="ti ti-search" aria-hidden="true"></i><ui-bind path="chat.searchinfo" config="text"></ui-bind>
 		<button class="link exec" data-exec="chat/clearsearch">@(Back to the conversation)</button>
@@ -51,7 +64,7 @@
 	</div>
 
 	<div class="messages">
-		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply" class="chatlog"></ui-component>
+		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),pin|ti ti-pin|@(Pin for everybody),unpin|ti ti-pin|@(Unpin),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply" class="chatlog"></ui-component>
 	</div>
 
 	<div class="composer">
@@ -323,6 +336,7 @@
 			exports.people();
 			exports.refreshstate();
 			exports.load();
+			exports.loadpins();
 			setTimeout(() => exports.element.find('.ui-mentioninput-input').focus(), 100);
 		};
 
@@ -461,6 +475,7 @@
 			var reactions = [];
 
 			m.isrobot && tags.push({ text: '@(bot)', icon: 'ti ti-robot' });
+			m.ispinned && tags.push({ text: '@(pinned)', icon: 'ti ti-pin' });
 
 			// Two ticks when somebody has read it; in a channel the tooltip says who
 			var status = '';
@@ -506,7 +521,7 @@
 				preview: m.preview || null,
 				status: status,
 				seen: seen,
-				actions: mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']
+				actions: (mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']).concat(m.issecret ? [] : [m.ispinned ? 'unpin' : 'pin'])
 			};
 		};
 
@@ -588,12 +603,12 @@
 		};
 
 		// The answered message is older than the loaded ones: older pages are loaded until it is there (a few at most)
-		exports.gotoreply = function(id, component) {
+		exports.gotoreply = function(id, component, max) {
 			var tries = 0;
 			var next = function() {
 				if (component.goto(id))
 					return;
-				if (!hasmore || ++tries > 5 || model.searching) {
+				if (!hasmore || ++tries > (max || 5) || model.searching) {
 					SETTER('notify/warning', '@(The message is not in the conversation anymore.)');
 					return;
 				}
@@ -844,6 +859,63 @@
 			var conversation = common.current;
 			var thread = common.threads[conversation.id] || EMPTYOBJECT;
 			exports.tapi('Account|unsubscribe ERROR', { id: conversation.id, value: !thread.isunsubscribed });
+		};
+
+		// ==================================
+		// Pinned messages
+		// ==================================
+
+		exports.loadpins = function() {
+			var conversation = common.current;
+			exports.set('pins', []);
+			conversation && exports.tapi('Messages|pins ERROR', { kind: conversation.kind, id: conversation.id }, function(response) {
+				if (!common.current || common.current.id !== conversation.id)
+					return;
+				for (var m of response) {
+					var user = FUNC.user(m.userid) || EMPTYOBJECT;
+					var by = FUNC.user(m.pinnedby) || EMPTYOBJECT;
+					m.name = user.name || '@(Removed person)';
+					m.by = by.name || '';
+					m.text = FUNC.shorten(FUNC.mentionstext(m.body), 200) || (m.files && m.files.length ? m.files[0].name : '');
+					m.dtcreated = new Date(m.dtcreated);
+				}
+				exports.set('pins', response);
+			});
+		};
+
+		exports.pin = exports.unpin = function(id) {
+			FUNC.wssend({ type: 'pin', messageid: id });
+		};
+
+		exports.showpins = function() {
+			SET('common.form', 'formpins');
+		};
+
+		ON('messenger.pin', function(msg) {
+			var conversation = common.current;
+			if (!conversation || common.page !== 'chat' || msg.threadid !== threadid(conversation))
+				return;
+			var item = messages.findItem('id', msg.messageid);
+			if (item) {
+				item.ispinned = msg.ispinned;
+				exports.render();
+			}
+			exports.loadpins();
+		});
+
+		// Goes to a message of the open conversation: older pages are loaded until it is there
+		exports.gotomessage = function(id) {
+			var com = exports.element.find('.chatlog').component();
+			if (!com)
+				return;
+			if (model.searching) {
+				// The search shows other messages: back to the conversation first
+				exports.element.find('.chatsearch').val('');
+				model.searching = false;
+				exports.set('searching', false);
+				exports.load(null, () => exports.gotoreply(id, com, 20));
+			} else
+				exports.gotoreply(id, com, 20);
 		};
 
 		exports.files = function() {

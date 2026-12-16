@@ -235,13 +235,18 @@ ON('message', function(msg) {
 			EMIT('messenger.preview', msg);
 			break;
 
+		case 'pin':
+			EMIT('messenger.pin', msg);
+			break;
+
 		case 'typing':
 			EMIT('messenger.typing', msg);
 			break;
 
 		case 'error':
 			EMIT('messenger.error', msg);
-			SETTER('notify/warning', TEXTS.error);
+			// A text from the server says what went wrong, a number is a generic error
+			SETTER('notify/warning', typeof(msg.error) === 'string' ? Thelpers.encode(msg.error) : TEXTS.error);
 			break;
 	}
 });
