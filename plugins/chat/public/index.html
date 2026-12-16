@@ -368,7 +368,7 @@
 			var people = [];
 			for (var user of common.users) {
 				if (user.id !== common.me.id)
-					people.push({ id: user.id, name: user.name, avatar: user.photo && user.photo.charAt(0) === '/' ? user.photo : '' });
+					people.push({ id: user.id, name: user.name, avatar: FUNC.avatarurl(user) });
 			}
 			exports.set('people', people);
 		};
@@ -543,7 +543,7 @@
 				id: m.id,
 				user: m.userid,
 				name: user.name,
-				avatar: user.photo && user.photo.charAt(0) === '/' ? user.photo : '',
+				avatar: FUNC.avatarurl(user),
 				html: m.body ? FUNC.markdown(m.body) : '',
 				files: files,
 				tags: tags,
@@ -639,6 +639,12 @@
 		exports.threadaction = function(action, item, component, button) {
 			exports[action] && exports[action](item.id, $(button));
 		};
+
+		// The avatars are drawn when UserAvatar is ready
+		ON('messenger.avatars', function() {
+			exports.render();
+			exports.renderthread();
+		});
 
 		ON('messenger.replies', function(msg) {
 			var item = messages.findItem('id', msg.messageid);

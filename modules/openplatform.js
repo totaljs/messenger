@@ -74,7 +74,9 @@ ON('ready', function() {
 	}
 
 	// UI components
-	COMPONENTATOR('ui', 'exec,locale,errorhandler,loading,message,approve,notify,prompt,menu,miniform,importer,page,viewbox,input,validate,enter,autofill,empty,markdown,websocket,sounds,nativenotifications,faviconunread,emojipicker,clipboardimage,dropfiles,fileuploader,searchinput,imageviewer,mentioninput,directory,icons,iconpicker,colorpicker,colorpalette,shortcuts,clipboard,ready,preview,tangular-initials,tangular-filesize,tangular-time', true, 'darkmode=1');
+	// UI components: only the ones the app uses, in one file downloaded at the start (ChatThread v2 is still a copy
+	// in public/components/ until componentator.com has its last version)
+	COMPONENTATOR('ui', 'exec,locale,errorhandler,loading,message,approve,notify,prompt,menu,miniform,page,input,validate,enter,markdown,websocket,sounds,nativenotifications,faviconunread,emojipicker,imageviewer,mentioninput,directory,clipboard,useravatar', true, 'darkmode=1');
 
 	FUNC.reconfigure();
 

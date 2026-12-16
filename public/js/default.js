@@ -30,6 +30,41 @@ common.openplatform = NAV.query.openplatform || '';
 // ==================================
 
 var AVATAR_COLORS = ['#1E6FD9', '#0F8A5F', '#B4580B', '#8E3BC2', '#C2255C', '#0B7A8A', '#5B6B00', '#A23B2A'];
+var AVATARS = {};
+
+// A person without a photo gets the avatar of the UserAvatar component: drawn once from the id (the same person
+// always has the same avatar, even with another name) and kept as an image for every list and bubble
+FUNC.avatarurl = function(user) {
+
+	if (!user || !user.id)
+		return '';
+
+	if (user.photo && (/^(\/photos\/|https?:\/\/)/).test(user.photo))
+		return user.photo;
+
+	if (AVATARS[user.id])
+		return AVATARS[user.id];
+
+	var com = $('.avatar-factory').component();
+	if (!com || !com.setter) {
+		// The component is not ready yet: the lists are drawn again when it is
+		setTimeout2('avatarsready', function() {
+			if ($('.avatar-factory').component()) {
+				FUNC.nav && common.me && FUNC.nav();
+				EMIT('messenger.avatars');
+			}
+		}, 300);
+		return '';
+	}
+
+	com.setter(user.id);
+	var svg = com.dom.innerHTML;
+	if (svg.indexOf('<svg') === -1)
+		return '';
+
+	AVATARS[user.id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+	return AVATARS[user.id];
+};
 
 FUNC.avatar = function(user, size) {
 
@@ -38,9 +73,10 @@ FUNC.avatar = function(user, size) {
 
 	size = size || 32;
 	var name = user.name || '';
+	var url = FUNC.avatarurl(user);
 
-	if (user.photo && (/^(\/photos\/|https?:\/\/)/).test(user.photo))
-		return '<img src="{0}" class="avatar" width="{1}" height="{1}" alt="" loading="lazy" />'.format(user.photo.encode(), size);
+	if (url)
+		return '<img src="{0}" class="avatar" width="{1}" height="{1}" alt="" loading="lazy" />'.format(url.encode(), size);
 
 	var arr = name.trim().split(/\s+/);
 	var initials = ((arr[0] || '').substring(0, 1) + (arr[1] || '').substring(0, 1)).toUpperCase();
