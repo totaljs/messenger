@@ -79,8 +79,15 @@ T1c4m9       : Ayuda
 T1xdeor3     : Ayuda con el formato
 T19s2vy6     : Volver a la conversación
 T1sghbos     : Mensajes
-Tjzqwoo      : Mensajes anteriores
 Tc9ki5p      : Todavía no hay mensajes. Escribe el primero.
+T4uutpo      : Mensajes nuevos
+Tbwr191      : {0} está escribiendo
+T16867kr     : {0} están escribiendo
+Tjzqwoo      : Mensajes anteriores
+T107nm94     : Te menciona
+T15e7hv5     : Añadir a favoritos
+T9uvgkn      : Copiar el texto
+T1idw6i2     : Marcar como no leído
 T19521s      : Editando un mensaje
 T1k5dfhp     : Subiendo...
 T1ubhvde     : Escribe un mensaje. Intro lo envía, Mayúsculas+Intro hace una línea nueva.
@@ -97,14 +104,8 @@ Tbxnvmx      : El próximo mensaje es secreto: desaparece a las 24 horas.
 T18kwvqj     : # mensajes encontrados,# mensaje encontrado,# mensajes encontrados,# mensajes encontrados
 To55nhx      : Persona quitada
 T23ev        : bot
+T1k1je0g     : secreto
 T1degrah     : editado
-T1ndcukh     : secreto, desaparece a las 24 horas
-T1ctij5l     : desde un móvil
-T15e7hv5     : Añadir a favoritos
-T9uvgkn      : Copiar el texto
-T1idw6i2     : Marcar como no leído
-Tbwr191      : {0} está escribiendo
-T16867kr     : {0} están escribiendo
 T1xl0925     : Espera a que se suban los archivos.
 T1le045      : No se han podido subir los archivos.
 T1srito1     : No se ha podido subir la imagen.

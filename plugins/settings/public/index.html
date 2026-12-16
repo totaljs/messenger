@@ -38,8 +38,6 @@
 
 		exports.reload = function() {
 
-			BREADCRUMB.add('@(Settings)', NAV.url);
-
 			exports.tapi('Settings|read ERROR @showloading', function(response) {
 
 				var data = {};

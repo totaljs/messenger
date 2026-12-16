@@ -31,7 +31,7 @@
 	<ui-component name="imageviewer" config="unknown:@(Unknown image)"></ui-component>
 	<ui-component name="websocket" config="url:/api/socket/[openplatform];reconnect:3000"></ui-component>
 	<ui-component name="sounds" path="common.volume"></ui-component>
-	<ui-component name="nativenotifications" config="icon:/icon.png"></ui-component>
+	<ui-component name="LAZY nativenotifications" config="icon:/icon.png"></ui-component>
 	<ui-component name="faviconunread" path="common.unread" config="bg:#D92D20"></ui-component>
 	<ui-component name="clipboardimage" config="exec:FUNC.clipboardimage;maxwidth:1920;maxheight:1920"></ui-component>
 	<ui-component name="dropfiles" config="exec:FUNC.dropfiles;check:FUNC.dropcheck" class="hidden">@(Drop the files here)</ui-component>
@@ -151,6 +151,7 @@
 		</main>
 	</div>
 
+	<ui-import config="url:/components/chatthread.html"></ui-import>
 	<ui-import config="url:/_chat/forms.html"></ui-import>
 	<ui-import config="url:/_channels/form.html"></ui-import>
 

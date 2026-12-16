@@ -119,7 +119,7 @@ FUNC.markdown = function(body) {
 	if ((/^(\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s){1,12}$/u).test(body) && !(/^[\d#*\s]+$/).test(body))
 		return '<div class="message-emoji">{0}</div>'.format(body.encode());
 
-	var html = body.markdown({ urlify: true, html: null, headlines: false, sections: false, footnotes: false, keywords: false, icons: false, charts: false });
+	var html = body.markdown({ noredraw: true, urlify: true, html: null, headlines: false, sections: false, footnotes: false, keywords: false, icons: false, charts: false });
 
 	html = FUNC.sanitize(html);
 

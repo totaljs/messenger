@@ -42,20 +42,9 @@
 		<button class="link exec" data-exec="chat/clearsearch">@(Back to the conversation)</button>
 	</ui-bind>
 
-	<div class="messages" tabindex="0" role="log" aria-live="polite" aria-relevant="additions" aria-label="@(Messages)">
-		<div class="messages-more hidden"><button class="button-small exec" data-exec="chat/older">@(Older messages)</button></div>
-		<div class="messages-list"></div>
-		<div class="messages-empty hidden">
-			<i class="ti ti-comments" aria-hidden="true"></i>
-			<p>@(No messages yet. Write the first one.)</p>
-		</div>
+	<div class="messages">
+		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);actions:favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread);action:?/action;open:?/openfile;more:?/older" class="chatlog"></ui-component>
 	</div>
-
-	<ui-bind path="chat.typing" config="template" class="typing block" aria-live="polite">
-		<script type="text/html">
-			{{ if value }}<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ value }}{{ fi }}
-		</script>
-	</ui-bind>
 
 	<div class="composer">
 
@@ -105,7 +94,6 @@
 	PLUGIN('chat', function(exports) {
 
 		var model = null;
-		var list, box, more, empty;
 		var current = null;
 		var loading = false;
 		var hasmore = false;
@@ -115,17 +103,8 @@
 
 		exports.make = function() {
 
-			exports.set({ body: '', files: [], people: [], secret: false, editing: null, muted: false, channel: null, typing: '', searching: false, searchinfo: '', uploading: 0 });
+			exports.set({ body: '', files: [], people: [], secret: false, editing: null, muted: false, channel: null, typing: [], searching: false, searchinfo: '', uploading: 0, thread: [] });
 			model = exports.model;
-			list = exports.element.find('.messages-list');
-			box = exports.element.find('.messages');
-			more = exports.element.find('.messages-more');
-			empty = exports.element.find('.messages-empty');
-
-			box.on('scroll', function() {
-				if (hasmore && !loading && !model.searching && box[0].scrollTop < 80)
-					exports.older();
-			});
 
 			// Enter sends the message: the mention list uses Enter itself when it is open (the event is then prevented)
 			exports.element.on('keydown', '.ui-mentioninput-input', function(e) {
@@ -171,22 +150,12 @@
 				}
 			});
 
-			exports.element.on('click', '.message-action', function() {
-				var el = $(this);
-				var id = el.closest('.message').attrd('id');
-				exports[el.attrd('action')](id, el);
-			});
-
-			exports.element.on('click', '.message-image', function() {
-				SETTER('imageviewer/show', this);
-			});
-
 			common.current && exports.changed(common.current);
 		};
 
 		// The open conversation changed
 		exports.changed = function(value) {
-			if (!value || common.page !== 'chat' || !list)
+			if (!value || common.page !== 'chat' || !model)
 				return;
 			var key = value.kind + value.id;
 			if (current === key) {
@@ -206,13 +175,12 @@
 		exports.open = function(conversation) {
 			messages = [];
 			hasmore = false;
-			list.empty();
-			more.aclass('hidden');
-			empty.aclass('hidden');
+			SETTER(true, 'chatthread/reconfigure', { me: common.me.id, hasmore: false });
+			exports.render();
 			exports.element.find('.chatsearch').val('');
 			model.searching = false;
 			exports.set('searching', false);
-			exports.set('typing', '');
+			exports.set('typing', []);
 			exports.set('editing', null);
 			exports.set('secret', false);
 			exports.set('files', []);
@@ -258,28 +226,21 @@
 				if (!common.current || conversation.id !== common.current.id)
 					return;
 
-				hasmore = response.more;
-				more.tclass('hidden', !hasmore);
+				hasmore = !!response.more;
+				SETTER(true, 'chatthread/reconfigure', { hasmore: hasmore });
 
 				var items = response.items;
 				for (var m of items)
 					m.dtcreated = new Date(m.dtcreated);
 
-				if (before) {
-					var height = box[0].scrollHeight;
-					messages = items.concat(messages);
-					exports.render();
-					box[0].scrollTop = box[0].scrollHeight - height;
-				} else {
-					messages = items;
-					exports.render();
-					exports.scrolldown();
-				}
+				// Older messages go at the beginning: the thread keeps the scroll position
+				messages = before ? items.concat(messages) : items;
+				exports.render();
 			});
 		};
 
 		exports.older = function() {
-			messages.length && exports.load(messages[0].dtcreated);
+			!loading && messages.length && exports.load(messages[0].dtcreated);
 		};
 
 		exports.search = function(q) {
@@ -296,10 +257,9 @@
 				model.searching = true;
 				exports.set('searching', true);
 				exports.set('searchinfo', Thelpers.pluralize(response.items.length, '@(# messages found,# message found,# messages found,# messages found)'));
-				more.aclass('hidden');
+				SETTER(true, 'chatthread/reconfigure', { hasmore: false });
 				messages = response.items;
 				exports.render();
-				exports.scrolldown();
 			});
 		};
 
@@ -310,108 +270,76 @@
 			exports.load();
 		};
 
-		exports.scrolldown = function() {
-			box[0].scrollTop = box[0].scrollHeight;
-		};
-
-		exports.isbottom = function() {
-			var el = box[0];
-			return el.scrollHeight - el.scrollTop - el.clientHeight < 120;
-		};
-
 		// ==================================
-		// Rendering
+		// Rendering: the messages of the model become the items of the thread
 		// ==================================
 
-		var rendermessage = function(m, prev) {
+		var REG_MENTIONID = /@\[(?:\\.|[^\]\\])*\]\(((?:\\.|[^)\\])*)\)/g;
+
+		var mentionsme = function(body) {
+			var found = false;
+			(body || '').replace(REG_MENTIONID, function(text, id) {
+				if (id.replace(/\\(.)/g, '$1') === common.me.id)
+					found = true;
+				return text;
+			});
+			return found;
+		};
+
+		var toitem = function(m) {
 
 			var user = FUNC.user(m.userid) || { id: m.userid, name: '@(Removed person)' };
-			var grouped = prev && prev.userid === m.userid && (m.dtcreated - prev.dtcreated) < 300000 && prev.dtcreated.format('yyyyMMdd') === m.dtcreated.format('yyyyMMdd');
-			var mine = common.me && m.userid === common.me.id;
-			var builder = [];
+			var mine = m.userid === common.me.id;
+			var tags = [];
+			var files = [];
 
-			builder.push('<article class="message{0}{1}{2}" data-id="{3}" aria-label="{4}">'.format(grouped ? ' grouped' : '', mine ? ' mine' : '', m.issecret ? ' secret' : '', m.id, (user.name + ', ' + m.dtcreated.format('HH:mm')).encode()));
-			builder.push('<div class="message-avatar">{0}</div>'.format(grouped ? '' : FUNC.avatar(user, 36)));
-			builder.push('<div class="message-content">');
+			m.isrobot && tags.push({ text: '@(bot)', icon: 'ti ti-robot' });
+			m.issecret && tags.push({ text: '@(secret)', icon: 'ti ti-incognito' });
+			m.isedited && tags.push({ text: '@(edited)', icon: 'ti ti-pencil' });
 
-			if (!grouped)
-				builder.push('<div class="message-head"><b class="message-author">{0}</b>{1}<time datetime="{2}" title="{3}">{4}</time></div>'.format(user.name.encode(), m.isrobot ? ' <span class="tag">@(bot)</span>' : '', m.dtcreated.toISOString(), m.dtcreated.format('dd.MM.yyyy HH:mm'), m.dtcreated.format('HH:mm')));
-
-			builder.push('<div class="message-body markdown">{0}</div>'.format(m.body ? FUNC.markdown(m.body) : ''));
-
-			if (m.files && m.files.length) {
-				builder.push('<ul class="message-files">');
-				for (var file of m.files) {
-					if (FUNC.isimage(file))
-						builder.push('<li><img src="{0}" class="message-image" alt="{1}" loading="lazy" data-src="{0}" /></li>'.format(file.url.encode(), file.name.encode()));
-					else
-						builder.push('<li><a href="{0}" class="message-file" download="{1}"><i class="ti ti-file" aria-hidden="true"></i><span>{1}</span> <span class="gray">{2}</span></a></li>'.format(file.url.encode(), file.name.encode(), FUNC.filesize(file.size)));
-				}
-				builder.push('</ul>');
+			if (m.files) {
+				for (var file of m.files)
+					files.push({ name: file.name, url: file.url, size: file.size, image: FUNC.isimage(file) });
 			}
 
-			var info = [];
-			if (m.isedited)
-				info.push('@(edited)');
-			if (m.issecret)
-				info.push('<i class="ti ti-incognito" aria-hidden="true"></i> @(secret, disappears after 24 hours)');
-			if (m.ismobile)
-				info.push('<i class="ti ti-mobile" aria-hidden="true"></i><span class="sr">@(from a phone)</span>');
-			if (info.length)
-				builder.push('<div class="message-info">{0}</div>'.format(info.join(' · ')));
-
-			builder.push('</div>');
-			builder.push('<div class="message-actions">');
-			builder.push('<button class="iconbutton message-action" data-action="favorite" title="@(Add to favorites)"><i class="ti ti-heart" aria-hidden="true"></i><span class="sr">@(Add to favorites)</span></button>');
-			builder.push('<button class="iconbutton message-action" data-action="copy" title="@(Copy the text)"><i class="ti ti-copy" aria-hidden="true"></i><span class="sr">@(Copy the text)</span></button>');
-			if (mine && !m.isrobot)
-				builder.push('<button class="iconbutton message-action" data-action="edit" title="@(Edit)"><i class="ti ti-pencil" aria-hidden="true"></i><span class="sr">@(Edit)</span></button>');
-			else
-				builder.push('<button class="iconbutton message-action" data-action="unread" title="@(Mark as unread)"><i class="ti ti-envelope" aria-hidden="true"></i><span class="sr">@(Mark as unread)</span></button>');
-			builder.push('</div>');
-			builder.push('</article>');
-
-			return builder.join('');
-		};
-
-		var renderday = function(m, prev) {
-			if (!prev || prev.dtcreated.format('yyyyMMdd') !== m.dtcreated.format('yyyyMMdd'))
-				return '<div class="day" role="separator"><span>{0}</span></div>'.format(FUNC.day(m.dtcreated).encode());
-			return '';
+			return {
+				id: m.id,
+				user: m.userid,
+				name: user.name,
+				avatar: user.photo && user.photo.charAt(0) === '/' ? user.photo : '',
+				html: m.body ? FUNC.markdown(m.body) : '',
+				files: files,
+				tags: tags,
+				date: m.dtcreated,
+				highlight: !mine && mentionsme(m.body),
+				actions: mine && !m.isrobot ? ['favorite', 'copy', 'edit'] : ['favorite', 'copy', 'unread']
+			};
 		};
 
 		exports.render = function() {
-			var builder = [];
-			var prev = null;
-			for (var m of messages) {
-				builder.push(renderday(m, prev));
-				builder.push(rendermessage(m, prev));
-				prev = m;
-			}
-			list.html(builder.join(''));
-			empty.tclass('hidden', messages.length > 0);
-			FUNC.markdownredraw && FUNC.markdownredraw(list);
+			exports.set('thread', messages.map(toitem));
 		};
 
 		exports.append = function(m) {
 			var prev = messages[messages.length - 1];
-			var bottom = exports.isbottom();
-
-			// A message that arrives later than a newer one: the list is drawn again in order
-			if (prev && prev.dtcreated > m.dtcreated) {
-				messages.push(m);
-				messages.sort((a, b) => a.dtcreated - b.dtcreated);
-				exports.render();
-				bottom && exports.scrolldown();
-				return;
-			}
-
 			messages.push(m);
-			list.append(renderday(m, prev) + rendermessage(m, prev));
-			empty.aclass('hidden');
-			FUNC.markdownredraw && FUNC.markdownredraw(list.find('.message').last());
-			if (bottom || m.userid === common.me.id)
-				exports.scrolldown();
+			// A message that arrives later than a newer one goes to its place
+			prev && prev.dtcreated > m.dtcreated && messages.sort((a, b) => a.dtcreated - b.dtcreated);
+			exports.render();
+		};
+
+		exports.action = function(action, item) {
+			exports[action] && exports[action](item.id);
+		};
+
+		exports.openfile = function(file) {
+			if (file.image) {
+				var img = exports.element.find('.ui-chatthread-image img').filter(function() {
+					return this.getAttribute('src') === file.url;
+				}).first();
+				img.length && SETTER('imageviewer/show', img);
+			} else
+				W.open(file.url, '_blank', 'noopener');
 		};
 
 		ON('messenger.message', function(message, edited) {
@@ -429,9 +357,7 @@
 				if (item) {
 					item.body = message.body;
 					item.isedited = true;
-					var index = messages.indexOf(item);
-					var el = list.find('.message[data-id="{0}"]'.format(item.id));
-					el.replaceWith(rendermessage(item, messages[index - 1]));
+					exports.render();
 				}
 				return;
 			}
@@ -460,16 +386,7 @@
 		};
 
 		exports.typingtext = function() {
-			var names = Object.keys(typingtimeout).map(id => (FUNC.user(id) || EMPTYOBJECT).name).filter(n => n);
-			var text = '';
-			if (names.length) {
-				var joined = names.join(', ');
-				try {
-					joined = new Intl.ListFormat(DEF.language || undefined, { type: 'conjunction' }).format(names);
-				} catch (e) {}
-				text = (names.length === 1 ? '@({0} is typing)' : '@({0} are typing)').format('<b>' + joined.encode() + '</b>');
-			}
-			exports.set('typing', text);
+			exports.set('typing', Object.keys(typingtimeout).map(id => (FUNC.user(id) || EMPTYOBJECT).name).filter(n => n));
 		};
 
 		ON('messenger.online', function() {
