@@ -352,8 +352,37 @@ FUNC.filtersidebar = function() {
 };
 
 $(document).on('input', '.sidebarsearch', function() {
-	setTimeout2('sidebarsearch', FUNC.filtersidebar, 100);
+	setTimeout2('sidebarsearch', function() {
+		FUNC.filtersidebar();
+		SET('common.sidebarq', ($('.sidebarsearch').val() || '').trim());
+	}, 100);
 });
+
+// Enter in the search of the side bar finds the text in every conversation
+$(document).on('keydown', '.sidebarsearch', function(e) {
+	if (e.key === 'Enter' && this.value.trim().length > 1) {
+		e.preventDefault();
+		FUNC.findall();
+	}
+});
+
+FUNC.findall = function() {
+	var q = ($('.sidebarsearch').val() || '').trim();
+	SET('formsearch.q', q);
+	SET('common.form', 'formsearch');
+	EXEC('formsearch/search');
+};
+
+// Opens a conversation at one of its messages
+FUNC.openmessage = function(conversation, id) {
+	var current = common.current;
+	if (current && common.page === 'chat' && current.kind === conversation.kind && current.id === conversation.id) {
+		EXEC('chat/gotomessage', id);
+		return;
+	}
+	common.pendinggoto = id;
+	REDIRECT('/' + (conversation.kind === 'channel' ? 'channels' : 'users') + '/' + conversation.linker + '/');
+};
 
 // A new or edited message from the server
 FUNC.incoming = function(message, edited) {

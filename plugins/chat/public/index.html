@@ -319,7 +319,8 @@
 			// The unread messages of the conversation, read before the server marks them as read
 			unread = common.openedunread || 0;
 			common.openedunread = 0;
-			SETTER(true, 'chatthread/reset');
+			// Only a thread that exists already: a new one starts clean (waiting for it would reset it after a jump to a message)
+			SETTER('chatthread/reset');
 			SETTER(true, 'chatthread/reconfigure', { me: common.me.id, hasmore: false, newfrom: '' });
 			exports.render();
 			exports.element.find('.chatsearch').val('');
@@ -415,6 +416,14 @@
 
 				exports.render();
 				callback && callback();
+
+				// Opened from a search or a link to one message
+				if (!before && common.pendinggoto) {
+					var id = common.pendinggoto;
+					common.pendinggoto = null;
+					// After the first render of the thread (it goes to the bottom) and the focus of the composer
+					setTimeout(() => exports.gotomessage(id), 250);
+				}
 			});
 		};
 
@@ -612,7 +621,7 @@
 					SETTER('notify/warning', '@(The message is not in the conversation anymore.)');
 					return;
 				}
-				exports.load(messages[0].dtcreated, next);
+				exports.load(messages[0].dtcreated, () => setTimeout(next, 100));
 			};
 			next();
 		};

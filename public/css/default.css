@@ -156,6 +156,21 @@ button { font-family: inherit; }
 .chat-search { position: relative; margin-right: 6px; }
 .chat-search i { position: absolute; left: 9px; top: 9px; color: var(--text2); }
 .chat-search .chatsearch { box-sizing: border-box; width: 220px; border: 1px solid var(--border); background-color: var(--bg2); color: var(--text); border-radius: 10px; padding: 7px 8px 7px 30px; font-size: 14px; }
+.sidebar-findall { display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: calc(100% - 24px); margin: 0 12px 8px; padding: 8px 10px; border: 1px dashed var(--border); border-radius: 8px; background: transparent; color: var(--sidebartext); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.sidebar-findall:hover { background-color: var(--sidebarhover); }
+.sidebar-findall:focus-visible { outline: 2px solid var(--color); outline-offset: 1px; }
+.findall-input { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; }
+.findall-input:focus-within { border-color: var(--color); box-shadow: 0 0 0 3px rgba(66, 133, 244, .2); }
+.findall-input input { flex: 1; height: 38px; border: 0; outline: none; background: transparent; color: inherit; font: inherit; }
+.findall-count { margin: 12px 0 4px; color: var(--text2); font-size: 12px; }
+.findall-list { list-style: none; margin: 0; padding: 0; max-height: 55vh; overflow-y: auto; }
+.findall-list button { display: block; width: 100%; padding: 9px 8px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.findall-list li:last-child button { border-bottom: 0; }
+.findall-list button:hover { background-color: var(--bg2); }
+.findall-list button:focus-visible { outline: 2px solid var(--color); outline-offset: -2px; }
+.findall-head { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
+.findall-text { display: block; margin-top: 3px; font-size: 14px; overflow-wrap: anywhere; }
+.findall-text mark { padding: 0 1px; border-radius: 3px; background-color: #FFE58A; color: #1B1F24; }
 .pins-bar { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--border); background-color: var(--bg2); color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .pins-bar:hover { background-color: var(--bg3); }
 .pins-bar:focus-visible { outline: 2px solid var(--color); outline-offset: -2px; }

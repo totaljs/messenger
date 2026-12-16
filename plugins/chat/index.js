@@ -242,6 +242,49 @@ NEWACTION('Messages|list', {
 	}
 });
 
+// Finds messages in every conversation of the person: the newest 50
+NEWACTION('Messages|search', {
+	name: 'Find messages in every conversation',
+	route: '+API ?',
+	input: '*q:String',
+	user: true,
+	action: async function($, model) {
+
+		var user = FUNC.me($);
+		var q = model.q.trim().max(100).toSearch();
+
+		if (q.length < 2) {
+			$.callback([]);
+			return;
+		}
+
+		// The conversations of the person: the channels they can see and the direct ones
+		var threads = {};
+		for (var channel of MAIN.channels) {
+			if (FUNC.canchannel(user, channel))
+				threads[channel.id] = { kind: 'channel', id: channel.id, name: channel.name, linker: channel.linker };
+		}
+		for (var id in MAIN.users) {
+			var other = MAIN.users[id];
+			threads[FUNC.pair(user.id, id)] = { kind: 'user', id: id, name: other.name, linker: other.linker };
+		}
+
+		var builder = DATA.find('tbl_message').schema(CONF.schema);
+		builder.fields('id,threadid,userid,body,files,dtcreated');
+		builder.in('threadid', Object.keys(threads));
+		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
+		builder.search('search', q);
+		builder.sort('dtcreated', true);
+		builder.take(50);
+
+		var items = await builder.promise($);
+		for (var m of items)
+			m.conversation = threads[m.threadid];
+
+		$.callback(items);
+	}
+});
+
 NEWACTION('Messages|pins', {
 	name: 'Pinned messages of a conversation',
 	route: '+API ?',

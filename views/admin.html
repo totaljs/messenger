@@ -82,6 +82,14 @@
 				<input type="search" id="sidebarsearch" class="sidebarsearch" placeholder="@(Find a channel or a person)" autocomplete="off" />
 			</div>
 
+			<ui-bind path="common.sidebarq" config="template" class="block">
+				<script type="text/html">
+					{{ if value && value.length > 1 }}
+					<button class="sidebar-findall exec" data-exec="FUNC.findall"><i class="ti ti-search" aria-hidden="true"></i><span class="hellip">@(Find in the messages:) <b>{{ value }}</b></span></button>
+					{{ fi }}
+				</script>
+			</ui-bind>
+
 			<nav class="sidebar-scroll" aria-label="@(Channels and direct messages)">
 				<ui-bind path="common.nav" config="template" class="block">
 					<script type="text/html">

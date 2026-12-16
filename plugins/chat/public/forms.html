@@ -54,6 +54,40 @@
 	</nav>
 </ui-component>
 
+<ui-component name="miniform" path="common.form" config="if:formsearch;icon:ti ti-search;title:@(Find in the messages);closeesc:1;closeoutside:1;width:620" class="hidden" plugin="formsearch">
+	<div class="padding">
+		<div class="findall-input">
+			<label for="findallq" class="sr">@(Find in the messages)</label>
+			<i class="ti ti-search" aria-hidden="true"></i>
+			<input type="search" id="findallq" class="findallq" placeholder="@(Words of the message)" autocomplete="off" />
+		</div>
+		<ui-bind path="?" config="template" class="block" aria-live="polite">
+			<script type="text/html">
+				{{ if value && value.loading }}
+				<p class="emptytext">@(Searching...)</p>
+				{{ else if value && value.items && value.items.length }}
+				<p class="findall-count">{{ if value.items.length === 50 }}@(The newest 50 messages){{ else }}{{ value.items.length }} @(messages){{ fi }}</p>
+				<ul class="findall-list">
+					{{ foreach m in value.items }}
+					<li>
+						<button class="exec" data-exec="formsearch/open" data-index="{{ $index }}">
+							<span class="findall-head"><b>{{ if m.conversation.kind === 'channel' }}#{{ fi }}{{ m.conversation.name }}</b><span class="gray">{{ m.author }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span></span>
+							<span class="findall-text">{{ m.html | raw }}</span>
+						</button>
+					</li>
+					{{ end }}
+				</ul>
+				{{ else if value && value.done }}
+				<p class="emptytext">@(No message has these words.)</p>
+				{{ fi }}
+			</script>
+		</ui-bind>
+	</div>
+	<nav>
+		<button name="cancel">@(Close)</button>
+	</nav>
+</ui-component>
+
 <ui-component name="miniform" path="common.form" config="if:formhelp;icon:ti ti-question-circle;title:@(Formatting of messages);closeesc:1;closeoutside:1;width:560" class="hidden">
 	<div class="padding help-markdown">
 		<p>@(Messages are written in Markdown:)</p>
@@ -76,6 +110,62 @@
 </ui-component>
 
 <script>
+
+	PLUGIN('formsearch', function(exports) {
+
+		var input;
+
+		exports.make = function() {
+			input = exports.element.find('.findallq');
+			input.on('keydown', function(e) {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					exports.set('q', this.value.trim());
+					exports.search();
+				}
+			});
+		};
+
+		// The words found are marked in the text (it is escaped first)
+		var mark = function(text, words) {
+			var html = Thelpers.encode(text);
+			for (var word of words) {
+				var safe = Thelpers.encode(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+				html = html.replace(new RegExp('(' + safe + ')', 'gi'), '<mark>$1</mark>');
+			}
+			return html;
+		};
+
+		exports.search = function() {
+			var q = (exports.model.q || '').trim();
+			input && input.val(q);
+			if (q.length < 2) {
+				exports.set({ q: q, items: [], loading: false, done: false });
+				return;
+			}
+			exports.set({ q: q, items: [], loading: true, done: false });
+			exports.tapi('Messages|search ERROR', { q: q }, function(response) {
+				var words = q.split(/\s+/).filter(w => w.length > 1);
+				for (var m of response) {
+					var user = FUNC.user(m.userid) || EMPTYOBJECT;
+					m.author = user.name || '@(Removed person)';
+					m.dtcreated = new Date(m.dtcreated);
+					m.html = mark(FUNC.shorten(FUNC.mentionstext(m.body), 240) || (m.files && m.files.length ? m.files.map(f => f.name).join(', ') : ''), words);
+				}
+				exports.set({ q: q, items: response, loading: false, done: true });
+				setTimeout(() => input && input.focus(), 50);
+			});
+		};
+
+		exports.open = function(el) {
+			var item = exports.model.items[+el.attrd('index')];
+			if (!item)
+				return;
+			SET('common.form', '');
+			FUNC.openmessage(item.conversation, item.id);
+		};
+
+	});
 
 	PLUGIN('formpins', function(exports) {
 
