@@ -326,7 +326,7 @@ FUNC.nav = function() {
 		var draft = !active && !!drafts['user' + user.id];
 		if (!me && !thread.isrecent && !thread.unread && !active && !draft)
 			continue;
-		var item = { id: user.id, name: user.name, linker: user.linker, online: me || user.online, me: me, unread: thread.unread, muted: thread.dtmute && new Date(thread.dtmute) > now };
+		var item = { id: user.id, name: user.name, linker: user.linker, online: me || user.online, me: me, unread: thread.unread, muted: thread.dtmute && new Date(thread.dtmute) > now, dnd: user.dnd, status: user.status, statusemoji: user.statusemoji };
 		item.active = active;
 		item.draft = draft;
 		item.search = user.name.toSearch();
@@ -398,7 +398,8 @@ FUNC.incoming = function(message, edited) {
 	var thread = common.threads[targetid] || EMPTYOBJECT;
 	var reading = common.current && common.current.kind === kind && common.current.id === targetid && !document.hidden;
 
-	if (reading || thread.isunsubscribed || (thread.dtmute && new Date(thread.dtmute) > new Date()))
+	// Do not disturb: the message is counted, but nothing sounds or pops up
+	if (reading || thread.isunsubscribed || (thread.dtmute && new Date(thread.dtmute) > new Date()) || common.me.dnd)
 		return;
 
 	common.volume && SETTER('sounds/play', 'message');
@@ -407,7 +408,7 @@ FUNC.incoming = function(message, edited) {
 		var author = FUNC.user(message.userid);
 		var channel = kind === 'channel' ? common.channels.findItem('id', targetid) : null;
 		var title = channel ? TEXTS.newmessagein.format(channel.name) : TEXTS.newmessage.format(author ? author.name : '');
-		var body = FUNC.mentionstext(message.body).max(120) || TEXTS.file;
+		var body = FUNC.shorten(FUNC.mentionstext(message.body), 120) || TEXTS.file;
 		SETTER('nativenotifications/show', title, body, function() {
 			W.focus();
 			REDIRECT(channel ? ('/channels/' + channel.linker + '/') : ('/users/' + author.linker + '/'));
@@ -453,6 +454,62 @@ FUNC.togglenotifications = function() {
 
 FUNC.togglemenu = function() {
 	$('body').tclass('showmenu');
+};
+
+// ==================================
+// Do not disturb
+// ==================================
+
+FUNC.timezone = function() {
+	try {
+		return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+	} catch (e) {
+		return '';
+	}
+};
+
+// "15:00", or "mañana 08:00" when it is another day
+Thelpers.dndtime = function(value) {
+	if (!value)
+		return '';
+	var date = new Date(value);
+	var now = new Date();
+	return (date.toDateString() === now.toDateString() ? '' : date.toDateString() === now.add('1 day').toDateString() ? (TEXTS.tomorrow + ' ') : (date.format('dd.MM.') + ' ')) + date.format('HH:mm');
+};
+
+FUNC.dndmenu = function(el) {
+
+	var me = common.me;
+	var items = [];
+	var tomorrow = new Date().add('1 day');
+	tomorrow.setHours(8, 0, 0, 0);
+	var monday = new Date();
+	monday.setDate(monday.getDate() + ((8 - monday.getDay()) % 7 || 7));
+	monday.setHours(8, 0, 0, 0);
+
+	items.push({ id: 30, name: TEXTS.dnd30, icon: 'ti ti-minus-circle' });
+	items.push({ id: 60, name: TEXTS.dnd60, icon: 'ti ti-minus-circle' });
+	items.push({ id: 120, name: TEXTS.dnd120, icon: 'ti ti-minus-circle' });
+	items.push({ id: tomorrow, name: TEXTS.dndtomorrow, icon: 'ti ti-minus-circle' });
+	items.push({ id: monday, name: TEXTS.dndmonday, icon: 'ti ti-minus-circle' });
+	if (me.dnduntil && new Date(me.dnduntil) > new Date())
+		items.push({ id: 0, name: TEXTS.dndoff, icon: 'ti ti-bell' });
+	items.push({ id: 'schedule', name: TEXTS.dndschedule, icon: 'ti ti-clock' });
+
+	var opt = {};
+	opt.element = el;
+	opt.align = 'left';
+	opt.position = 'top';
+	opt.items = items;
+	opt.callback = function(item) {
+		if (item.id === 'schedule') {
+			REDIRECT('/account/#dnd');
+			return;
+		}
+		var until = item.id instanceof Date ? item.id : item.id ? new Date().add(item.id + ' minutes') : null;
+		TAPI('Account|dnd ERROR', { until: until, timezone: FUNC.timezone() }, NOOP);
+	};
+	SETTER('menu/show', opt);
 };
 
 FUNC.logout = function() {

@@ -54,7 +54,7 @@
 							{{ value | avatar }}
 							<span class="me-text">
 								<span class="me-name hellip">{{ value.name }}</span>
-								<span class="me-status hellip">{{ if value.status }}{{ value.status }}{{ else }}@(Set a status){{ fi }}</span>
+								<span class="me-status hellip">{{ if value.statusemoji }}<span aria-hidden="true">{{ value.statusemoji }}</span> {{ fi }}{{ if value.status }}{{ value.status }}{{ else if !value.statusemoji }}@(Set a status){{ fi }}</span>
 							</span>
 						</a>
 						{{ fi }}
@@ -118,9 +118,10 @@
 							{{ foreach m in value.users }}
 							<li class="thread{{ if m.active }} selected{{ fi }}{{ if m.unread }} hasunread{{ fi }}" data-search="{{ m.search }}">
 								<a href="/users/{{ m.linker }}/" class="jR"{{ if m.active }} aria-current="page"{{ fi }}>
-									<span class="presence{{ if m.online }} isonline{{ fi }}" title="{{ if m.online }}@(Online){{ else }}@(Offline){{ fi }}" aria-hidden="true"></span>
-									<span class="sr">{{ if m.online }}@(Online){{ else }}@(Offline){{ fi }}</span>
+									<span class="presence{{ if m.online }} isonline{{ fi }}{{ if m.dnd }} isdnd{{ fi }}" title="{{ if m.dnd }}@(Do not disturb){{ else if m.online }}@(Online){{ else }}@(Offline){{ fi }}" aria-hidden="true"></span>
+									<span class="sr">{{ if m.online }}@(Online){{ else }}@(Offline){{ fi }}{{ if m.dnd }}, @(do not disturb){{ fi }}</span>
 									<span class="thread-name hellip">{{ m.name }}{{ if m.me }} <span class="gray">(@(you))</span>{{ fi }}</span>
+									{{ if m.statusemoji }}<span class="thread-emoji" title="{{ m.status }}" aria-hidden="true">{{ m.statusemoji }}</span>{{ fi }}
 									{{ if m.draft }}<i class="ti ti-pencil thread-draft" title="@(Draft)" aria-hidden="true"></i><span class="sr">@(draft)</span>{{ fi }}
 									{{ if m.muted }}<i class="ti ti-bell-slash thread-muted" title="@(Muted)" aria-hidden="true"></i><span class="sr">@(muted)</span>{{ fi }}
 									{{ if m.unread }}<span class="badge" aria-hidden="true">{{ m.unread }}</span><span class="sr">{{ m.unread }} @(unread)</span>{{ fi }}
@@ -132,6 +133,17 @@
 					</script>
 				</ui-bind>
 			</nav>
+
+			<ui-bind path="common.me" config="template" class="block">
+				<script type="text/html">
+					{{ if value }}
+					<button class="sidebar-dnd exec{{ if value.dnd }} active{{ fi }}" data-exec="FUNC.dndmenu" aria-haspopup="menu">
+						<i class="ti {{ if value.dnd }}ti-minus-circle{{ else }}ti-bell{{ fi }}" aria-hidden="true"></i>
+						<span class="hellip">{{ if value.dnd }}@(Do not disturb){{ if value.dnduntil }} · @(until) {{ value.dnduntil | dndtime }}{{ fi }}{{ else }}@(Notifications on){{ fi }}</span>
+					</button>
+					{{ fi }}
+				</script>
+			</ui-bind>
 
 			<nav class="sidebar-menu" aria-label="@(Menu)">
 				<ui-bind path="common.menu" config="template" class="block">
@@ -187,6 +199,14 @@
 		TEXTS.find = '@(Find a person)';
 		TEXTS.saved = '@(Saved.)';
 		TEXTS.copied = '@(Copied.)';
+		TEXTS.tomorrow = '@(tomorrow)';
+		TEXTS.dnd30 = '@(Pause for 30 minutes)';
+		TEXTS.dnd60 = '@(Pause for 1 hour)';
+		TEXTS.dnd120 = '@(Pause for 2 hours)';
+		TEXTS.dndtomorrow = '@(Until tomorrow at 8:00)';
+		TEXTS.dndmonday = '@(Until Monday at 8:00)';
+		TEXTS.dndoff = '@(Turn the pause off)';
+		TEXTS.dndschedule = '@(Every day at the same hours...)';
 		TEXTS.menu = {
 			tasks: { name: '@(My tasks)', icon: 'ti ti-check-circle', url: '/' },
 			favorites: { name: '@(Favorites)', icon: 'ti ti-heart', url: '/favorites/' },

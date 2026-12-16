@@ -9,7 +9,7 @@
 					<p class="hellip">{{ value.item.description }}</p>
 					{{ else }}
 					<h1 class="hellip">{{ value.item | avatar(28) }}<span>{{ value.item.name }}</span></h1>
-					<p class="hellip"><span class="presence{{ if value.item.online }} isonline{{ fi }}" aria-hidden="true"></span>{{ if value.item.online }}@(Online){{ else }}@(Offline){{ fi }}{{ if value.item.position }} · {{ value.item.position }}{{ fi }}{{ if value.item.status }} · {{ value.item.status }}{{ fi }}</p>
+					<p class="hellip"><span class="presence{{ if value.item.online }} isonline{{ fi }}{{ if value.item.dnd }} isdnd{{ fi }}" aria-hidden="true"></span>{{ if value.item.dnd }}@(Do not disturb){{ else if value.item.online }}@(Online){{ else }}@(Offline){{ fi }}{{ if value.item.position }} · {{ value.item.position }}{{ fi }}{{ if value.item.status || value.item.statusemoji }} · {{ if value.item.statusemoji }}<span aria-hidden="true">{{ value.item.statusemoji }}</span> {{ fi }}{{ value.item.status }}{{ fi }}</p>
 					{{ fi }}
 				{{ fi }}
 			</script>

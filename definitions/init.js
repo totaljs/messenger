@@ -29,13 +29,18 @@ MAIN.ready = false;
 var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid" text;' +
 	'ALTER TABLE "{0}"."tbl_thread" ADD COLUMN IF NOT EXISTS "dtread" timestamp;' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "preview" jsonb;' +
+	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "statusemoji" text;' +
+	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dndfrom" text;' +
+	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dndto" text;' +
+	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dnduntil" timestamp;' +
+	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "timezone" text;' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "ispinned" bool DEFAULT false;' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "pinnedby" text;' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "dtpinned" timestamp;' +
 	'CREATE INDEX IF NOT EXISTS "tbl_message_idx_pinned" ON "{0}"."tbl_message" ("threadid") WHERE "ispinned"=true;' +
 	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_reaction" ("messageid" text NOT NULL, "userid" text NOT NULL, "emoji" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("messageid", "userid", "emoji"));';
 
-var USER_FIELDS = 'id,name,linker,email,password,salt,status,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
+var USER_FIELDS = 'id,name,linker,email,password,salt,status,statusemoji,dndfrom,dndto,dnduntil,timezone,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
 var MAX_BODY = 4000;
 
 // ==================================
@@ -134,6 +139,8 @@ FUNC.publicuser = function(user) {
 	obj.name = user.name;
 	obj.linker = user.linker;
 	obj.status = user.status;
+	obj.statusemoji = user.statusemoji || '';
+	obj.dnd = FUNC.isdnd(user);
 	obj.position = user.position;
 	obj.department = user.department;
 	obj.photo = user.photo;
@@ -165,7 +172,7 @@ FUNC.user_save = async function(model) {
 
 	var data = {};
 
-	for (var key of ['name', 'email', 'status', 'position', 'department', 'photo', 'theme', 'language', 'notify', 'channels', 'isop', 'issa', 'isnotify', 'isblocked']) {
+	for (var key of ['name', 'email', 'status', 'statusemoji', 'dndfrom', 'dndto', 'dnduntil', 'timezone', 'position', 'department', 'photo', 'theme', 'language', 'notify', 'channels', 'isop', 'issa', 'isnotify', 'isblocked']) {
 		if (model[key] !== undefined)
 			user[key] = data[key] = model[key];
 	}
@@ -419,6 +426,42 @@ FUNC.directory = function(user) {
 };
 
 // Sends the new lists of people and channels to everybody (after a change by an administrator)
+// "Do not disturb": paused until a time, or every day between two hours of the time zone of the person
+FUNC.isdnd = function(user, now) {
+
+	now = now || new Date();
+
+	if (user.dnduntil && user.dnduntil > now)
+		return true;
+
+	if (!user.dndfrom || !user.dndto || user.dndfrom === user.dndto)
+		return false;
+
+	var time;
+	try {
+		time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: user.timezone || 'UTC' }).format(now);
+	} catch (e) {
+		time = now.toISOString().substring(11, 16);
+	}
+
+	// Over midnight (22:00 to 08:00) or in one day (13:00 to 15:00)
+	return user.dndfrom < user.dndto ? (time >= user.dndfrom && time < user.dndto) : (time >= user.dndfrom || time < user.dndto);
+};
+
+// Every minute: the people whose "do not disturb" starts or ends are sent again to everybody
+ON('service', function() {
+	var changed = false;
+	var now = new Date();
+	for (var id in MAIN.users) {
+		var user = MAIN.users[id];
+		var dnd = FUNC.isdnd(user, now);
+		if (user.$dnd !== undefined && user.$dnd !== dnd)
+			changed = true;
+		user.$dnd = dnd;
+	}
+	changed && FUNC.refresh();
+});
+
 FUNC.refresh = function() {
 	setTimeout2('messenger_refresh', function() {
 		for (var userid in MAIN.clients) {
@@ -442,6 +485,9 @@ FUNC.publicme = function(user) {
 	obj.isop = user.isop;
 	obj.issa = user.issa;
 	obj.channels = user.channels;
+	obj.dndfrom = user.dndfrom || '';
+	obj.dndto = user.dndto || '';
+	obj.dnduntil = user.dnduntil && user.dnduntil > NOW ? user.dnduntil : null;
 	return obj;
 };
 
@@ -660,13 +706,28 @@ FUNC.reactions = async function(ids) {
 var REG_EMOJI = /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\p{Emoji_Modifier})+$/u;
 var REG_PICTURE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
 
+FUNC.isemoji = function(value) {
+	return typeof(value) === 'string' && value.length <= 16 && REG_EMOJI.test(value) && REG_PICTURE.test(value);
+};
+
+FUNC.istimezone = function(value) {
+	if (typeof(value) !== 'string' || !value || value.length > 60)
+		return false;
+	try {
+		new Intl.DateTimeFormat('en', { timeZone: value });
+		return true;
+	} catch (e) {
+		return false;
+	}
+};
+
 // Adds or takes away a reaction of a person and sends the reactions of the message to the conversation
 FUNC.react = async function(user, messageid, emoji) {
 
 	if (!user || user.isblocked)
 		throw 401;
 
-	if (typeof(messageid) !== 'string' || typeof(emoji) !== 'string' || emoji.length > 16 || !REG_EMOJI.test(emoji) || !REG_PICTURE.test(emoji))
+	if (typeof(messageid) !== 'string' || !FUNC.isemoji(emoji))
 		throw 400;
 
 	var message = await DATA.read('tbl_message').schema(CONF.schema).fields('id,threadid').id(messageid).promise();
@@ -730,7 +791,7 @@ FUNC.publicthread = function(thread) {
 // A person of the OpenPlatform who is not online gets a notification of a direct message
 FUNC.opnotify = function(target, user, message) {
 
-	if (!target || !target.notify || !CONF.op_reqtoken || !CONF.op_restoken)
+	if (!target || !target.notify || !CONF.op_reqtoken || !CONF.op_restoken || FUNC.isdnd(target))
 		return;
 
 	var model = {};

@@ -37,9 +37,26 @@
 				</div>
 			</ui-bind>
 
-			<div class="m">
-				<ui-component name="input" path="?.status" config="maxlength:100;placeholder:@(For example: On holiday until Monday)">@(Status)</ui-component>
+			<div class="m status-row">
+				<ui-bind path="?.statusemoji" config="template" class="block">
+					<script type="text/html">
+						<button type="button" class="status-emoji exec" data-exec="?/statusemoji" title="@(Emoji of the status)"><span aria-hidden="true">{{ if value }}{{ value }}{{ else }}<i class="ti ti-smile"></i>{{ fi }}</span><span class="sr">@(Emoji of the status){{ if value }}: {{ value }}{{ fi }}</span></button>
+						{{ if value }}<button type="button" class="status-clear exec" data-exec="?/clearemoji" title="@(Remove the emoji)"><i class="ti ti-times" aria-hidden="true"></i><span class="sr">@(Remove the emoji)</span></button>{{ fi }}
+					</script>
+				</ui-bind>
+				<ui-component name="input" path="?.status" config="maxlength:100;placeholder:@(For example: On holiday until Monday)" class="status-input">@(Status)</ui-component>
 			</div>
+
+			<fieldset class="m dnd-schedule" id="dnd">
+				<legend>@(Do not disturb every day)</legend>
+				<div class="dnd-hours">
+					<label for="dndfrom">@(From)</label>
+					<input type="time" id="dndfrom" class="dndfrom" />
+					<label for="dndto">@(to)</label>
+					<input type="time" id="dndto" class="dndto" />
+				</div>
+				<div class="help">@(Nothing sounds or pops up in these hours and the others see that you do not want to be disturbed. Leave them empty to not use it.)</div>
+			</fieldset>
 
 			<ui-bind path="?.isop" config="hide" class="block">
 				<div class="m">
@@ -74,6 +91,10 @@
 		exports.reload = function() {
 			exports.tapi('Account|read ERROR', function(response) {
 				exports.set('@reset', response);
+				exports.element.find('.dndfrom').val(response.dndfrom || '');
+				exports.element.find('.dndto').val(response.dndto || '');
+				// From the menu of the side bar: the hours are shown
+				location.hash === '#dnd' && setTimeout(() => exports.element.find('.dndfrom').focus(), 300);
 			});
 		};
 
@@ -96,6 +117,21 @@
 			});
 		};
 
+		exports.statusemoji = function(el) {
+			var opt = {};
+			opt.element = el;
+			opt.callback = function(emoji) {
+				exports.set('statusemoji @change', emoji);
+				exports.upd('');
+			};
+			SETTER('emojipicker/show', opt);
+		};
+
+		exports.clearemoji = function() {
+			exports.set('statusemoji @change', '');
+			exports.upd('');
+		};
+
 		exports.photo = function() {
 			exports.element.find('.photofile').click();
 		};
@@ -107,7 +143,13 @@
 
 		exports.submit = function() {
 			var model = exports.form;
-			var data = { name: model.name, email: model.email, status: model.status, password: model.password, photo: model.photo, theme: model.theme, language: model.language, isnotify: model.isnotify };
+			var dndfrom = exports.element.find('.dndfrom').val() || '';
+			var dndto = exports.element.find('.dndto').val() || '';
+			if (!dndfrom !== !dndto) {
+				SETTER('notify/warning', '@(Fill in both hours of "do not disturb", or none.)');
+				return;
+			}
+			var data = { name: model.name, email: model.email, status: model.status, statusemoji: model.statusemoji || '', dndfrom: dndfrom, dndto: dndto, timezone: FUNC.timezone(), password: model.password, photo: model.photo, theme: model.theme, language: model.language, isnotify: model.isnotify };
 			exports.tapi('Account|save ERROR', data, function() {
 				SETTER('notify/success', '@(Saved.)');
 				exports.set('password', '');

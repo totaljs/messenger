@@ -111,10 +111,46 @@ NEWACTION('Account|read', {
 	}
 });
 
+var REG_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+// Pauses the notifications until a time (at most a week), or ends the pause
+NEWACTION('Account|dnd', {
+	name: 'Do not disturb until a time',
+	route: '+API ?',
+	input: 'until:Date, timezone:String',
+	user: true,
+	action: async function($, model) {
+
+		var user = FUNC.me($);
+		if (!user) {
+			$.invalid(401);
+			return;
+		}
+
+		var until = model.until && model.until > NOW ? model.until : null;
+		if (until && until > NOW.add('7 days'))
+			until = NOW.add('7 days');
+
+		var data = { id: user.id, dnduntil: until };
+		if (FUNC.istimezone(model.timezone))
+			data.timezone = model.timezone;
+
+		try {
+			await FUNC.user_save(data);
+		} catch (e) {
+			FUNC.invalid($, e);
+			return;
+		}
+
+		user.$dnd = FUNC.isdnd(user);
+		$.success();
+	}
+});
+
 NEWACTION('Account|save', {
 	name: 'Save my account',
 	route: '+API ?',
-	input: '*name:String, email:Email, status:String, password:String, photo:String, theme:{auto|light|dark}, language:{|en|es}, isnotify:Boolean',
+	input: '*name:String, email:Email, status:String, statusemoji:String, dndfrom:String, dndto:String, timezone:String, password:String, photo:String, theme:{auto|light|dark}, language:{|en|es}, isnotify:Boolean',
 	user: true,
 	action: async function($, model) {
 
@@ -127,6 +163,12 @@ NEWACTION('Account|save', {
 		var data = {};
 		data.id = user.id;
 		data.status = (model.status || '').max(100);
+		data.statusemoji = FUNC.isemoji(model.statusemoji) ? model.statusemoji : '';
+		data.dndfrom = REG_TIME.test(model.dndfrom || '') ? model.dndfrom : '';
+		data.dndto = REG_TIME.test(model.dndto || '') ? model.dndto : '';
+		if (!data.dndfrom || !data.dndto)
+			data.dndfrom = data.dndto = '';
+		data.timezone = FUNC.istimezone(model.timezone) ? model.timezone : (user.timezone || '');
 		data.theme = model.theme || 'auto';
 		data.isnotify = model.isnotify;
 		data.photo = model.photo && (/^\/photos\/[a-z0-9]+\.[a-z]+$/i).test(model.photo) ? model.photo : (model.photo === user.photo ? user.photo : '');
