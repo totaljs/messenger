@@ -174,7 +174,9 @@ button { font-family: inherit; }
 .chat-title { flex: 1; min-width: 0; }
 .chat-title h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
 .chat-title h1 i { color: var(--text2); }
-.chat-title p { margin: 2px 0 0; font-size: 13px; color: var(--text2); display: flex; align-items: center; gap: 6px; }
+/* A block, not a flex: only a block line ends in "…" when it is too long */
+.chat-title p { margin: 2px 0 0; font-size: 13px; color: var(--text2); }
+.chat-title p .presence { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 .chat-tools { display: flex; align-items: center; gap: 2px; }
 .chat-search { position: relative; margin-right: 6px; }
 .chat-search i { position: absolute; left: 9px; top: 9px; color: var(--text2); }
@@ -233,6 +235,8 @@ button { font-family: inherit; }
 .mention { background-color: var(--bg3); color: var(--color); border-radius: 4px; padding: 0 3px; font-weight: bold; }
 .ui-dark .mention { color: #8AB4F8; }
 .mention-me { background-color: var(--mention); color: var(--mentiontext) !important; }
+/* In a bubble that mentions you the chip would have its own colour: a darker one keeps its edges */
+.chat .ui-chatthread-highlight .mention-me { background-color: rgba(214, 158, 0, 0.28); }
 .message-info { font-size: 12px; color: var(--text2); margin-top: 2px; }
 .message-files { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .message-image { max-width: 320px; max-height: 240px; border-radius: 6px; cursor: zoom-in; border: 1px solid var(--border); display: block; }
@@ -279,6 +283,7 @@ button { font-family: inherit; }
 .chat .ui-chatthread-mine.ui-chatthread-first .ui-chatthread-author { display: block; color: #FFF; }
 /* The own avatar on the right, at the last message of the group like the others */
 .chat .ui-chatthread-mine .ui-chatthread-avatar { display: flex; order: 2; }
+.chat .ui-chatthread-mine .ui-chatthread-actions { right: 36px; }
 .chat .ui-chatthread-mine .mention { background-color: rgba(255,255,255,0.22); color: #FFF; }
 .chat .ui-chatthread-mine .mention-me { color: #FFF !important; }
 .chat .ui-chatthread-html img { max-width: 100%; max-height: 360px; border-radius: 8px; }
@@ -347,6 +352,9 @@ button { font-family: inherit; }
 .favorite .message-content { flex: 1; }
 
 .datatable { width: 100%; border-collapse: collapse; font-size: 14px; }
+/* A table that does not fit scrolls by itself, not the whole page */
+.datatable-wrap { overflow-x: auto; }
+.xs-show { display: none; }
 .datatable th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text2); padding: 8px 10px; border-bottom: 2px solid var(--border); }
 .datatable td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .datatable tr:hover td { background-color: var(--bg2); }
@@ -396,8 +404,9 @@ button { font-family: inherit; }
 
 /* Phones */
 @media (max-width: 768px) {
-	.sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 50; transform: translateX(-100%); transition: transform 0.2s; box-shadow: 4px 0 20px rgba(0,0,0,0.3); }
-	.showmenu .sidebar { transform: none; }
+	/* The shadow only when it is open: closed, it fell on the left edge of the conversation */
+	.sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 50; transform: translateX(-100%); transition: transform 0.2s, box-shadow 0.2s; }
+	.showmenu .sidebar { transform: none; box-shadow: 4px 0 20px rgba(0,0,0,0.3); }
 	.menubutton { display: inline-flex; }
 	.chat-header, .page-header { padding-left: 50px; }
 	.chat-search { margin-right: 0; }
@@ -408,7 +417,8 @@ button { font-family: inherit; }
 	.chat-header { gap: 6px; padding-right: 8px; }
 	.grid-2 { grid-template-columns: 1fr; }
 	.page-body { padding: 16px; }
-	.datatable th:nth-child(3), .datatable td:nth-child(3), .datatable th:nth-child(4), .datatable td:nth-child(4) { display: none; }
+	.datatable .xs-hide { display: none; }
+	.datatable .xs-show { display: block; color: var(--text2); font-size: 12px; overflow-wrap: anywhere; }
 	.chat .ui-chatthread-log { padding: 10px 12px 6px; }
 	.chat .ui-chatthread-body { max-width: 82%; }
 	.composer { padding: 4px 10px 10px; }

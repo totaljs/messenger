@@ -8,24 +8,24 @@
 	</header>
 
 	<div class="page-body">
-		<ui-bind path="?.items" config="template" class="block">
+		<ui-bind path="?.items" config="template" class="block datatable-wrap">
 			<script type="text/html">
 				<table class="datatable">
 					<thead>
-						<tr><th scope="col">@(Name)</th><th scope="col">@(E-mail address)</th><th scope="col">@(Position)</th><th scope="col">@(Department)</th><th scope="col">@(State)</th><th scope="col"><span class="sr">@(Actions)</span></th></tr>
+						<tr><th scope="col">@(Name)</th><th scope="col" class="xs-hide">@(E-mail address)</th><th scope="col" class="xs-hide">@(Position)</th><th scope="col" class="xs-hide">@(Department)</th><th scope="col">@(State)</th><th scope="col"><span class="sr">@(Actions)</span></th></tr>
 					</thead>
 					<tbody>
 						{{ foreach m in value }}
 						<tr>
-							<td><span class="cell-user">{{ m | avatar(28) }}<b>{{ m.name }}</b></span></td>
-							<td>{{ m.email }}</td>
-							<td>{{ m.position }}</td>
-							<td>{{ m.department }}</td>
+							<td><span class="cell-user">{{ m | avatar(28) }}<span><b>{{ m.name }}</b><small class="xs-show">{{ m.email }}</small></span></span></td>
+							<td class="xs-hide">{{ m.email }}</td>
+							<td class="xs-hide">{{ m.position }}</td>
+							<td class="xs-hide">{{ m.department }}</td>
 							<td>
 								{{ if m.isblocked }}<span class="tag tag-red"><i class="ti ti-ban" aria-hidden="true"></i>@(Blocked)</span>{{ fi }}
 								{{ if m.issa }}<span class="tag"><i class="ti ti-shield-check" aria-hidden="true"></i>@(Administrator)</span>{{ fi }}
 								{{ if m.isop }}<span class="tag"><i class="ti ti-cloud" aria-hidden="true"></i>OpenPlatform</span>{{ fi }}
-								{{ if m.online }}<span class="tag tag-green"><i class="ti ti-circle" aria-hidden="true"></i>@(Online){{ fi }}
+								{{ if m.online }}<span class="tag tag-green"><i class="ti ti-circle" aria-hidden="true"></i>@(Online)</span>{{ fi }}
 							</td>
 							<td class="right nowrap">
 								<button class="iconbutton exec" data-exec="users/edit" data-id="{{ m.id }}" title="@(Edit)"><i class="ti ti-pencil" aria-hidden="true"></i><span class="sr">@(Edit) {{ m.name }}</span></button>
