@@ -133,6 +133,12 @@ Ta47chl      : Respuesta a {0}
 T1axopr      : Reaccionar
 T15e7hv5     : Añadir a favoritos
 T9uvgkn      : Copiar el texto
+T19521s      : Editando un mensaje
+T1k5dfhp     : Subiendo...
+Tcpbg65      : Responde en el hilo. Intro lo envía, Mayúsculas+Intro hace una línea nueva.
+T13xrfq      : Emoji
+T1eiyg3e     : Insertar un emoji
+Tdl47p8      : Adjuntar archivos
 T13x2xq1     : Suelta aquí los archivos
 T1lbglef     : Se añaden a tu mensaje. Hasta 20 MB cada uno.
 T1sghbos     : Mensajes
@@ -146,13 +152,8 @@ T1idw6i2     : Marcar como no leído
 Tky4a2q      : Responder en un hilo
 Tyslhab      : Respondiendo a
 Thvgrxx      : Cancelar la respuesta
-T19521s      : Editando un mensaje
-T1k5dfhp     : Subiendo...
 T1ubhvde     : Escribe un mensaje. Intro lo envía, Mayúsculas+Intro hace una línea nueva.
 T17bmnl3     : Mensaje
-T13xrfq      : Emoji
-T1eiyg3e     : Insertar un emoji
-Tdl47p8      : Adjuntar archivos
 T1j5bs4e     : Pulgar arriba
 T24u30n      : Enviar un pulgar arriba
 Tkqf1o8      : Mensaje secreto: desaparece a las 24 horas y la búsqueda no lo encuentra
@@ -168,11 +169,11 @@ T1degrah     : editado
 Tbu7hjh      : 1 respuesta
 T11djb6l     : {0} respuestas
 T1z1cm       : la última
+T1xl0925     : Espera a que se suban los archivos.
 Tn811vk      : ¿Quitar este mensaje? No se puede deshacer.
 T1dp3n1k     : ¿Quitar este mensaje y las respuestas de su hilo? No se puede deshacer.
 Tl7o06j      : Se ha quitado el mensaje del hilo.
 T1nwhlnf     : El mensaje ya no está en la conversación.
-T1xl0925     : Espera a que se suban los archivos.
 T1vkf4sp     : Estos archivos pasan de 20 MB:
 T1le045      : No se han podido subir los archivos.
 T1xm6y4c     : Añadido a favoritos.
