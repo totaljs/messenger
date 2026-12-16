@@ -28,7 +28,8 @@
 	<ui-component name="exec"></ui-component>
 	<ui-component name="errorhandler"></ui-component>
 	<ui-component name="locale" config="requests:1;language:@{language}"></ui-component>
-	<ui-component name="loading" class="hidden"></ui-component>
+	<!-- Shown from the start: the app hides it when its data has come (or after 10 seconds, the status says why) -->
+	<ui-component name="loading"></ui-component>
 	<ui-component name="markdown" config="highlight:1"></ui-component>
 	<ui-component name="imageviewer" config="unknown:@(Unknown image)"></ui-component>
 	<ui-component name="websocket" config="url:/api/socket/[openplatform];reconnect:3000"></ui-component>

@@ -186,7 +186,6 @@ Tq1mq8c      : Todavía no tienes favoritos. Usa el corazón de un mensaje para 
 Tosmo8z      : Ajustes
 T1mtukou     : Nombre de la aplicación
 Tr4fa8g      : Conectar con OpenPlatform
-Tqyox34      : La gente de OpenPlatform puede abrir Messenger sin otra contraseña. Las cuentas propias siguen funcionando.
 Tmzfrtg      : Registra este enlace en OpenPlatform:
 T9uqfec      : Copiar el enlace
 Txxtkf2      : Crear tokens nuevos

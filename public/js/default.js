@@ -249,6 +249,7 @@ ON('message', function(msg) {
 	switch (msg.type) {
 
 		case 'init':
+			FUNC.loaded();
 			TAPI('Threads|count', function(response) {
 				common.followunread = response && response.unread || 0;
 				FUNC.menu();
@@ -800,3 +801,13 @@ ON('component', function(com) {
 		});
 	}, 100);
 });
+
+// The loading screen of the start goes away with the first data of the app; without a connection after 10 seconds
+FUNC.loaded = function() {
+	if (!common.loaded) {
+		common.loaded = true;
+		SETTER('loading/hide', 300);
+	}
+};
+
+setTimeout(FUNC.loaded, 10000);
