@@ -104,6 +104,13 @@ button { font-family: inherit; }
 .sidebar-search .ui-searchinput input { width: 100%; box-sizing: border-box; height: auto; border: 0; outline: none; background: transparent; color: var(--sidebartext); margin: 0; padding: 8px 10px 8px 0; font-size: 14px; }
 .sidebar-search .ui-searchinput input::placeholder { color: var(--sidebartext2); }
 .sidebar-scroll { flex: 1; overflow-y: auto; padding: 4px 0 12px; }
+/* A short window: the whole side bar scrolls as one list, so the direct messages come right after the channels
+   (with its own scroll the list got what the menu left, and the direct messages were hidden below the channels) */
+@media (max-height: 900px) {
+	.sidebar { overflow-y: auto; }
+	.sidebar > * { flex-shrink: 0; }
+	.sidebar-scroll { flex: 1 0 auto; overflow-y: visible; }
+}
 .section { display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 4px 18px; }
 .section-title { margin: 0; font-size: 12px; font-weight: bold; letter-spacing: 0.06em; text-transform: uppercase; color: var(--sidebartext2); }
 .section-add { width: 28px; height: 28px; font-size: 15px; color: var(--sidebartext2); }
