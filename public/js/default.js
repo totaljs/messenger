@@ -227,6 +227,10 @@ ON('message', function(msg) {
 			EMIT('messenger.reaction', msg);
 			break;
 
+		case 'read':
+			EMIT('messenger.read', msg);
+			break;
+
 		case 'typing':
 			EMIT('messenger.typing', msg);
 			break;
@@ -292,6 +296,7 @@ FUNC.nav = function() {
 
 	var nav = { channels: [], users: [], admin: FUNC.isadmin() };
 	var unread = 0;
+	var drafts = FUNC.drafts();
 	var now = new Date();
 	var current = common.current;
 
@@ -299,6 +304,7 @@ FUNC.nav = function() {
 		var thread = common.threads[channel.id] || EMPTYOBJECT;
 		var item = { id: channel.id, name: channel.name, linker: channel.linker, unread: thread.isunsubscribed ? 0 : thread.unread, muted: thread.dtmute && new Date(thread.dtmute) > now, isunsubscribed: thread.isunsubscribed };
 		item.active = current && current.kind === 'channel' && current.id === channel.id;
+		item.draft = !item.active && !!drafts['channel' + channel.id];
 		item.search = channel.name.toSearch();
 		unread += item.unread || 0;
 		nav.channels.push(item);
@@ -308,10 +314,12 @@ FUNC.nav = function() {
 		var thread = common.threads[user.id] || EMPTYOBJECT;
 		var me = common.me && user.id === common.me.id;
 		var active = current && current.kind === 'user' && current.id === user.id;
-		if (!me && !thread.isrecent && !thread.unread && !active)
+		var draft = !active && !!drafts['user' + user.id];
+		if (!me && !thread.isrecent && !thread.unread && !active && !draft)
 			continue;
 		var item = { id: user.id, name: user.name, linker: user.linker, online: me || user.online, me: me, unread: thread.unread, muted: thread.dtmute && new Date(thread.dtmute) > now };
 		item.active = active;
+		item.draft = draft;
 		item.search = user.name.toSearch();
 		unread += item.unread || 0;
 		nav.users.push(item);
@@ -411,6 +419,9 @@ FUNC.togglemenu = function() {
 
 FUNC.logout = function() {
 	TAPI('Account|logout', function() {
+		try {
+			localStorage.removeItem(FUNC.draftkey());
+		} catch (e) {}
 		location.href = '/';
 	});
 };
@@ -435,17 +446,43 @@ FUNC.hideconversation = function(el) {
 		REDIRECT('/');
 };
 
-// Files and pictures from the clipboard or dropped on the page go to the open conversation
-FUNC.clipboardimage = function(data) {
-	common.page === 'chat' && EMIT('messenger.clipboard', data);
+// A file dropped outside the conversation must not open in the browser (and leave the app)
+$(document).on('dragover drop', function(e) {
+	var dt = e.originalEvent.dataTransfer;
+	if (dt && Array.prototype.indexOf.call(dt.types || [], 'Files') !== -1)
+		e.preventDefault();
+});
+
+// ==================================
+// Drafts: what the person was writing in each conversation, kept in this browser
+// ==================================
+
+FUNC.draftkey = function() {
+	return 'messenger.drafts.' + (common.me ? common.me.id : '');
 };
 
-FUNC.dropcheck = function() {
-	return common.page === 'chat';
+FUNC.drafts = function() {
+	try {
+		return JSON.parse(localStorage.getItem(FUNC.draftkey()) || '{}') || {};
+	} catch (e) {
+		return {};
+	}
 };
 
-FUNC.dropfiles = function(files) {
-	common.page === 'chat' && EMIT('messenger.dropfiles', files);
+FUNC.draft = function(id, value) {
+	var drafts = FUNC.drafts();
+	if (value === undefined)
+		return drafts[id] || null;
+	var had = !!drafts[id];
+	if (value)
+		drafts[id] = value;
+	else
+		delete drafts[id];
+	try {
+		localStorage.setItem(FUNC.draftkey(), JSON.stringify(drafts));
+	} catch (e) {}
+	// The side bar shows the pencil only when a draft appears or goes
+	had !== !!value && setTimeout2('draftnav', FUNC.nav, 100);
 };
 
 // ==================================

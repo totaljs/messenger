@@ -33,8 +33,6 @@
 	<ui-component name="sounds" path="common.volume"></ui-component>
 	<ui-component name="LAZY nativenotifications" config="icon:/icon.png"></ui-component>
 	<ui-component name="faviconunread" path="common.unread" config="bg:#D92D20"></ui-component>
-	<ui-component name="clipboardimage" config="exec:FUNC.clipboardimage;maxwidth:1920;maxheight:1920"></ui-component>
-	<ui-component name="dropfiles" config="exec:FUNC.dropfiles;check:FUNC.dropcheck" class="hidden">@(Drop the files here)</ui-component>
 	<ui-component name="LAZY emojipicker" config="search:@(Find an emoji);empty:@(No emoji found.);tone:@(Skin tone);categories:@(Recent,Smileys and people,Animals and nature,Food and drink,Activities,Travel and places,Objects,Symbols,Flags);language:@{language}"></ui-component>
 	<ui-component name="LAZY message" config="button:@(OK)"></ui-component>
 	<ui-component name="LAZY approve" config="cancel:@(Cancel)"></ui-component>
@@ -97,6 +95,7 @@
 								<a href="/channels/{{ m.linker }}/" class="jR"{{ if m.active }} aria-current="page"{{ fi }}>
 									<i class="ti ti-hashtag thread-icon" aria-hidden="true"></i>
 									<span class="thread-name hellip">{{ m.name }}</span>
+									{{ if m.draft }}<i class="ti ti-pencil thread-draft" title="@(Draft)" aria-hidden="true"></i><span class="sr">@(draft)</span>{{ fi }}
 									{{ if m.muted }}<i class="ti ti-bell-slash thread-muted" title="@(Muted)" aria-hidden="true"></i><span class="sr">@(muted)</span>{{ fi }}
 									{{ if m.unread }}<span class="badge" aria-hidden="true">{{ m.unread }}</span><span class="sr">{{ m.unread }} @(unread)</span>{{ fi }}
 								</a>
@@ -114,6 +113,7 @@
 									<span class="presence{{ if m.online }} isonline{{ fi }}" title="{{ if m.online }}@(Online){{ else }}@(Offline){{ fi }}" aria-hidden="true"></span>
 									<span class="sr">{{ if m.online }}@(Online){{ else }}@(Offline){{ fi }}</span>
 									<span class="thread-name hellip">{{ m.name }}{{ if m.me }} <span class="gray">(@(you))</span>{{ fi }}</span>
+									{{ if m.draft }}<i class="ti ti-pencil thread-draft" title="@(Draft)" aria-hidden="true"></i><span class="sr">@(draft)</span>{{ fi }}
 									{{ if m.muted }}<i class="ti ti-bell-slash thread-muted" title="@(Muted)" aria-hidden="true"></i><span class="sr">@(muted)</span>{{ fi }}
 									{{ if m.unread }}<span class="badge" aria-hidden="true">{{ m.unread }}</span><span class="sr">{{ m.unread }} @(unread)</span>{{ fi }}
 								</a>

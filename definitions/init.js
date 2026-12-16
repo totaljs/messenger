@@ -27,6 +27,7 @@ MAIN.ready = false;
 
 // Changes of the tables after the first version: database.sql creates them only in a new database
 var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid" text;' +
+	'ALTER TABLE "{0}"."tbl_thread" ADD COLUMN IF NOT EXISTS "dtread" timestamp;' +
 	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_reaction" ("messageid" text NOT NULL, "userid" text NOT NULL, "emoji" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("messageid", "userid", "emoji"));';
 
 var USER_FIELDS = 'id,name,linker,email,password,salt,status,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
@@ -47,7 +48,7 @@ ON('configure', async function() {
 
 		var users = await DATA.find('tbl_user').schema(CONF.schema).fields(USER_FIELDS).where('isremoved', false).promise();
 		var channels = await DATA.find('tbl_channel').schema(CONF.schema).fields('id,name,linker,description,dtcreated').where('isremoved', false).promise();
-		var threads = await DATA.find('tbl_thread').schema(CONF.schema).fields('userid,targetid,lastid,unread,isrecent,isunsubscribed,dtmute').promise();
+		var threads = await DATA.find('tbl_thread').schema(CONF.schema).fields('userid,targetid,lastid,unread,isrecent,isunsubscribed,dtmute,dtread').promise();
 
 		for (var user of users) {
 			user.online = false;
@@ -342,15 +343,15 @@ FUNC.thread = function(userid, targetid) {
 		threads = MAIN.threads[userid] = {};
 	var thread = threads[targetid];
 	if (!thread)
-		thread = threads[targetid] = { userid: userid, targetid: targetid, lastid: null, unread: 0, isrecent: false, isunsubscribed: false, dtmute: null };
+		thread = threads[targetid] = { userid: userid, targetid: targetid, lastid: null, unread: 0, isrecent: false, isunsubscribed: false, dtmute: null, dtread: null };
 	return thread;
 };
 
 // Writes the state of a thread (grouped: many changes in a second are one write)
 FUNC.thread_save = function(thread) {
 	setTimeout2('thread_' + thread.userid + '_' + thread.targetid, function() {
-		var sql = 'INSERT INTO "{0}"."tbl_thread" (userid,targetid,lastid,unread,isrecent,isunsubscribed,dtmute,dtupdated) VALUES($1,$2,$3,$4,$5,$6,$7,timezone(\'utc\'::text, now())) ON CONFLICT (userid,targetid) DO UPDATE SET lastid=$3, unread=$4, isrecent=$5, isunsubscribed=$6, dtmute=$7, dtupdated=timezone(\'utc\'::text, now());'.format(CONF.schema);
-		DATA.query(sql, [thread.userid, thread.targetid, thread.lastid, thread.unread, thread.isrecent, thread.isunsubscribed, thread.dtmute]).callback(ERROR('Messenger: thread'));
+		var sql = 'INSERT INTO "{0}"."tbl_thread" (userid,targetid,lastid,unread,isrecent,isunsubscribed,dtmute,dtread,dtupdated) VALUES($1,$2,$3,$4,$5,$6,$7,$8,timezone(\'utc\'::text, now())) ON CONFLICT (userid,targetid) DO UPDATE SET lastid=$3, unread=$4, isrecent=$5, isunsubscribed=$6, dtmute=$7, dtread=$8, dtupdated=timezone(\'utc\'::text, now());'.format(CONF.schema);
+		DATA.query(sql, [thread.userid, thread.targetid, thread.lastid, thread.unread, thread.isrecent, thread.isunsubscribed, thread.dtmute, thread.dtread]).callback(ERROR('Messenger: thread'));
 	}, 1000);
 };
 
@@ -565,6 +566,7 @@ FUNC.unread = function(user, conversation, message, recipients) {
 
 		if (userid === user.id || FUNC.isreading(userid, targetid)) {
 			thread.lastid = message.id;
+			userid !== user.id && FUNC.markread(MAIN.users[userid], FUNC.conversation(MAIN.users[userid], conversation.kind, targetid));
 		} else if (!thread.isunsubscribed && !FUNC.ismuted(thread)) {
 			thread.unread++;
 			if (conversation.kind === 'user' && !MAIN.clients[userid])
@@ -574,6 +576,38 @@ FUNC.unread = function(user, conversation, message, recipients) {
 		FUNC.realtime_send(userid, { type: 'thread', thread: FUNC.publicthread(thread) });
 		FUNC.thread_save(thread);
 	}
+};
+
+// The person has seen the conversation until now: the others get it a moment later (many reads in a row are one message)
+FUNC.markread = function(user, conversation) {
+
+	if (!user || !conversation)
+		return;
+
+	var thread = FUNC.thread(user.id, conversation.targetid);
+	thread.dtread = new Date();
+	FUNC.thread_save(thread);
+
+	setTimeout2('read_' + user.id + '_' + conversation.threadid, function() {
+		var msg = { type: 'read', threadid: conversation.threadid, userid: user.id, dtread: thread.dtread };
+		for (var userid of FUNC.recipients(user, conversation)) {
+			if (userid !== user.id)
+				FUNC.realtime_send(userid, msg);
+		}
+	}, 1500);
+};
+
+// Until when the other people of a conversation have read it: [{ userid, dtread }]
+FUNC.reads = function(user, conversation) {
+	var output = [];
+	for (var userid of FUNC.recipients(user, conversation)) {
+		if (userid === user.id)
+			continue;
+		var threads = MAIN.threads[userid];
+		var thread = threads ? threads[conversation.kind === 'channel' ? conversation.targetid : user.id] : null;
+		thread && thread.dtread && output.push({ userid: userid, dtread: thread.dtread });
+	}
+	return output;
 };
 
 // What a reply shows of the message it answers

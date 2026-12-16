@@ -78,6 +78,8 @@ T1tn4qkl     : Seguir el canal
 T1c4m9       : Ayuda
 T1xdeor3     : Ayuda con el formato
 T19s2vy6     : Volver a la conversación
+T13x2xq1     : Suelta aquí los archivos
+T1lbglef     : Se añaden a tu mensaje. Hasta 20 MB cada uno.
 T1sghbos     : Mensajes
 Tc9ki5p      : Todavía no hay mensajes. Escribe el primero.
 T4uutpo      : Mensajes nuevos
@@ -85,6 +87,8 @@ Tbwr191      : {0} está escribiendo
 T16867kr     : {0} están escribiendo
 Tjzqwoo      : Mensajes anteriores
 T107nm94     : Te menciona
+T1j5iw       : Enviado
+T1j5az       : Visto
 Ta47chl      : Respuesta a {0}
 T1axopr      : Reaccionar
 T1ay022      : Responder
@@ -106,15 +110,18 @@ Tkqf1o8      : Mensaje secreto: desaparece a las 24 horas y la búsqueda no lo e
 Tqyth9z      : Mensaje secreto
 T1j5ig       : Enviar
 Tbxnvmx      : El próximo mensaje es secreto: desaparece a las 24 horas.
+T18jgtl8     : Imagen pegada
 T18kwvqj     : # mensajes encontrados,# mensaje encontrado,# mensajes encontrados,# mensajes encontrados
 To55nhx      : Persona quitada
 T23ev        : bot
+T1o52nek     : Visto por
+T110ybva     : {0} más
 T1k1je0g     : secreto
 T1degrah     : editado
 T1nwhlnf     : El mensaje ya no está en la conversación.
 T1xl0925     : Espera a que se suban los archivos.
+T1vkf4sp     : Estos archivos pasan de 20 MB:
 T1le045      : No se han podido subir los archivos.
-T1srito1     : No se ha podido subir la imagen.
 T1xm6y4c     : Añadido a favoritos.
 T17aigga     : Copiado.
 T3m84dz      : Favoritos
@@ -156,7 +163,6 @@ T1b7xkm2     : Editar la persona
 Tz8u         : ...
 T1c1m4t2     : Ir a la conversación
 Th5oulh      : Imagen desconocida
-T13x2xq1     : Suelta aquí los archivos
 T196b4e2     : Buscar un emoji
 T1kh9811     : No hay ningún emoji con ese nombre.
 T1tvhc0l     : Tono de piel
@@ -174,6 +180,8 @@ T1nh5q14     : Avisos del navegador
 T4pfg5y      : Conectando...
 Tnvjnhq      : Busca un canal o una persona
 T10mlk4q     : Canales y mensajes directos
+T13gvb5      : Borrador
+T1l2aap      : borrador
 T18hbnv      : Silenciado
 T1q2qnf      : silenciado
 T1l4u373     : sin leer

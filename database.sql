@@ -99,6 +99,7 @@ CREATE TABLE "{0}"."tbl_thread" (
 	"isrecent" bool DEFAULT false,
 	"isunsubscribed" bool DEFAULT false,
 	"dtmute" timestamp,
+	"dtread" timestamp,
 	"dtupdated" timestamp DEFAULT timezone('utc'::text, now()),
 	PRIMARY KEY ("userid", "targetid")
 );

@@ -419,6 +419,7 @@
 					reactions: parsereactions(item.reactions),
 						date: date,
 						status: STATUS[item.status] ? item.status : '',
+						seen: item.seen == null ? '' : item.seen + '',
 						mine: config.me !== '' && config.me != null && user === config.me + '',
 						item: item
 					});
@@ -461,11 +462,17 @@
 
 			var setstatus = function(node, m) {
 				var status = m.mine ? m.status : '';
-				if (node.status === status)
+				var text = status ? (m.seen || config[status] || '') : '';
+				if (node.status === status && node.seen === text)
 					return;
 				node.status = status;
+				node.seen = text;
 				var el = node.el.querySelector(cls2 + '-status');
-				el.innerHTML = status ? '<i class="{0}" aria-hidden="true"></i>{1}<span class="{2}-sr">{3}</span>'.format(STATUS[status], status === 'read' ? '<i class="ti ti-check" aria-hidden="true"></i>' : '', cls, esc(config[status] || '')) : '';
+				el.innerHTML = status ? '<i class="{0}" aria-hidden="true"></i>{1}<span class="{2}-sr">{3}</span>'.format(STATUS[status], status === 'read' ? '<i class="ti ti-check" aria-hidden="true"></i>' : '', cls, esc(text)) : '';
+				if (text)
+					el.setAttribute('title', text);
+				else
+					el.removeAttribute('title');
 				node.el.classList.toggle(cls + '-sending', status === 'sending');
 			};
 

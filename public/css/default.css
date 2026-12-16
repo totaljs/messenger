@@ -115,6 +115,7 @@ button { font-family: inherit; }
 .thread-name { flex: 1; min-width: 0; }
 .thread-name .gray { color: var(--sidebartext2); font-weight: normal; }
 .thread-muted { font-size: 13px; }
+.thread-draft { font-size: 13px; color: var(--color); }
 .thread-hide { position: absolute; right: 12px; top: 6px; display: none; width: 24px; height: 24px; border: 0; border-radius: 6px; background-color: var(--bg); color: var(--sidebartext); cursor: pointer; }
 .thread:hover .thread-hide, .thread-hide:focus-visible { display: block; }
 .thread:hover .badge { visibility: hidden; }
@@ -136,7 +137,16 @@ button { font-family: inherit; }
 .avatar-initials { color: #FFF; text-align: center; font-weight: bold; }
 
 /* Chat */
-.chat { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.chat { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
+
+/* Files dragged over the conversation */
+.chat-drop { position: absolute; inset: 8px; z-index: 30; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--color); border-radius: 16px; background-color: rgba(255, 255, 255, .86); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, visibility .15s; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+.ui-dark .chat-drop { background-color: rgba(17, 20, 24, .86); }
+.chat.dragging .chat-drop { opacity: 1; visibility: visible; }
+.chat-drop-box { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px; text-align: center; }
+.chat-drop-box i { font-size: 40px; color: var(--color); }
+.chat-drop-box b { font-size: 17px; }
+.chat-drop-box span { color: var(--text2); font-size: 13px; }
 .chat-header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--border); min-height: 52px; }
 .chat-title { flex: 1; min-width: 0; }
 .chat-title h1 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
@@ -317,7 +327,7 @@ button { font-family: inherit; }
 	.composer { padding: 4px 10px 10px; }
 }
 
-@media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sidebar, .chat-drop { transition: none; } }
 
 @media (forced-colors: active) {
 	.badge, .presence.isonline, .button, .button-send { forced-color-adjust: none; border: 1px solid CanvasText; }

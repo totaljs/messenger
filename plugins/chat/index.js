@@ -11,7 +11,6 @@ var PAGE = 30;
 exports.install = function() {
 	ROUTE('+SOCKET /api/socket/ <512KB', socket);
 	ROUTE('+POST /api/upload/ @upload <20MB', upload);
-	ROUTE('+POST /api/upload/base64/ <8MB', upload_base64);
 	ROUTE('FILE /download/*.*', download);
 };
 
@@ -160,6 +159,7 @@ function socket($) {
 
 // The person reads a conversation: no unread messages, a direct one is shown in the list
 function read(user, conversation) {
+	FUNC.markread(user, conversation);
 	var thread = FUNC.thread(user.id, conversation.targetid);
 	if (thread.unread || (conversation.kind === 'user' && !thread.isrecent && user.id !== conversation.targetid)) {
 		thread.unread = 0;
@@ -224,7 +224,7 @@ NEWACTION('Messages|list', {
 			}
 		}
 
-		$.callback({ items: items, more: items.length === PAGE });
+		$.callback({ items: items, more: items.length === PAGE, reads: FUNC.reads(user, conversation) });
 	}
 });
 
@@ -297,22 +297,6 @@ async function upload($) {
 	}
 
 	$.json(output);
-}
-
-async function upload_base64($) {
-
-	var data = $.body.file;
-	var type = typeof(data) === 'string' ? data.base64ContentType() : '';
-	var ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[type];
-
-	if (!ext) {
-		$.invalid('@(Choose an image)');
-		return;
-	}
-
-	var id = UID();
-	var meta = await FILESTORAGE('files').save(id, 'clipboard.' + ext, data.base64ToBuffer());
-	$.json(fileinfo(id, meta));
 }
 
 function fileinfo(id, meta) {

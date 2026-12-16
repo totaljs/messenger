@@ -42,8 +42,16 @@
 		<button class="link exec" data-exec="chat/clearsearch">@(Back to the conversation)</button>
 	</ui-bind>
 
+	<div class="chat-drop" aria-hidden="true">
+		<div class="chat-drop-box">
+			<i class="ti ti-cloud-upload" aria-hidden="true"></i>
+			<b>@(Drop the files here)</b>
+			<span>@(They are added to your message. Up to 20 MB each.)</span>
+		</div>
+	</div>
+
 	<div class="messages">
-		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply" class="chatlog"></ui-component>
+		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply" class="chatlog"></ui-component>
 	</div>
 
 	<div class="composer">
@@ -111,6 +119,23 @@
 		var hasmore = false;
 		var typingtimeout = {};
 		var unread = 0;
+		var reads = [];
+
+		var threadid = function(conversation) {
+			return conversation.kind === 'channel' ? conversation.id : (common.me.id < conversation.id ? (common.me.id + '_' + conversation.id) : (conversation.id + '_' + common.me.id));
+		};
+
+		// Who has read an own message: the others whose last read is not older than the message
+		var seenby = function(m) {
+			var names = [];
+			for (var r of reads) {
+				if (r.dtread >= m.dtcreated) {
+					var user = FUNC.user(r.userid);
+					user && names.push(user.name);
+				}
+			}
+			return names;
+		};
 		var lasttyping = 0;
 		var messages = [];
 
@@ -155,6 +180,63 @@
 				}
 			});
 
+			// Files dropped on the conversation or pasted (a screenshot, a copied file) go to the message
+			var dragging = 0;
+			var hasfiles = function(e) {
+				var dt = e.originalEvent.dataTransfer;
+				return dt && Array.prototype.indexOf.call(dt.types || [], 'Files') !== -1;
+			};
+
+			exports.element.on('dragenter', function(e) {
+				if (!hasfiles(e))
+					return;
+				e.preventDefault();
+				dragging++;
+				exports.element.aclass('dragging');
+			});
+
+			exports.element.on('dragover', function(e) {
+				if (hasfiles(e)) {
+					e.preventDefault();
+					e.originalEvent.dataTransfer.dropEffect = 'copy';
+				}
+			});
+
+			exports.element.on('dragleave', function(e) {
+				if (hasfiles(e) && --dragging <= 0) {
+					dragging = 0;
+					exports.element.rclass('dragging');
+				}
+			});
+
+			exports.element.on('drop', function(e) {
+				if (!hasfiles(e))
+					return;
+				e.preventDefault();
+				dragging = 0;
+				exports.element.rclass('dragging');
+				var files = e.originalEvent.dataTransfer.files;
+				files && files.length && exports.upload(files);
+			});
+
+			// Text wins: a cell of a spreadsheet comes with a picture of itself, it is pasted as text
+			exports.element.on('paste', '.ui-mentioninput-input', function(e) {
+				var data = e.originalEvent.clipboardData;
+				if (!data || !data.files || !data.files.length || data.getData('text/plain'))
+					return;
+				e.preventDefault();
+				var stamp = new Date().format('yyyy-MM-dd HH.mm.ss');
+				var files = [];
+				for (var i = 0; i < data.files.length; i++) {
+					var file = data.files[i];
+					// A screenshot comes as "image.png": it gets a name that says when it was pasted
+					if (/^image\.\w+$/.test(file.name))
+						file = new File([file], '@(Pasted image) ' + stamp + (data.files.length > 1 ? ' ' + (i + 1) : '') + '.' + file.name.split('.').pop(), { type: file.type });
+					files.push(file);
+				}
+				exports.upload(files);
+			});
+
 			exports.element.on('change', '.composer-file', function() {
 				var files = this.files;
 				files.length && exports.upload(files);
@@ -195,8 +277,31 @@
 			common.page === 'chat' && exports.refreshstate();
 		});
 
+		// ==================================
+		// Drafts
+		// ==================================
+
+		var draftid = null;
+
+		var savedraft = function() {
+			if (!draftid || model.editing)
+				return;
+			var body = (model.body || '').trim() ? model.body : '';
+			var files = model.files && model.files.length ? model.files : null;
+			FUNC.draft(draftid, body || files ? { body: body, files: files, reply: model.replying || null } : null);
+		};
+
+		exports.watch('body', () => setTimeout2('chatdraft', savedraft, 400));
+		exports.watch('files', () => setTimeout2('chatdraft', savedraft, 100));
+		exports.watch('replying', () => setTimeout2('chatdraft', savedraft, 100));
+
 		exports.open = function(conversation) {
+			// The draft of the conversation the person leaves is kept at once
+			clearTimeout2('chatdraft');
+			savedraft();
+			draftid = null;
 			messages = [];
+			reads = [];
 			hasmore = false;
 			// The unread messages of the conversation, read before the server marks them as read
 			unread = common.openedunread || 0;
@@ -209,10 +314,12 @@
 			exports.set('searching', false);
 			exports.set('typing', []);
 			exports.set('editing', null);
-			exports.set('replying', null);
 			exports.set('secret', false);
-			exports.set('files', []);
-			exports.set('body', '');
+			var draft = FUNC.draft(conversation.kind + conversation.id);
+			exports.set('replying', draft ? draft.reply : null);
+			exports.set('files', draft && draft.files ? draft.files : []);
+			exports.set('body', draft ? draft.body : '');
+			draftid = conversation.kind + conversation.id;
 			exports.people();
 			exports.refreshstate();
 			exports.load();
@@ -272,6 +379,12 @@
 					return;
 
 				hasmore = !!response.more;
+
+				if (response.reads) {
+					reads = response.reads;
+					for (var r of reads)
+						r.dtread = new Date(r.dtread);
+				}
 				SETTER(true, 'chatthread/reconfigure', { hasmore: hasmore });
 
 				var items = response.items;
@@ -348,6 +461,16 @@
 			var reactions = [];
 
 			m.isrobot && tags.push({ text: '@(bot)', icon: 'ti ti-robot' });
+
+			// Two ticks when somebody has read it; in a channel the tooltip says who
+			var status = '';
+			var seen = '';
+			if (mine && !m.isrobot && common.current && !(common.current.kind === 'user' && common.current.id === common.me.id)) {
+				var names = seenby(m);
+				status = names.length ? 'read' : 'sent';
+				if (names.length && common.current.kind === 'channel')
+					seen = '@(Seen by) ' + (names.length > 6 ? FUNC.listformat(names.slice(0, 5).concat(['@(and {0} more)'.format(names.length - 5)])) : FUNC.listformat(names));
+			}
 			m.issecret && tags.push({ text: '@(secret)', icon: 'ti ti-incognito' });
 			m.isedited && tags.push({ text: '@(edited)', icon: 'ti ti-pencil' });
 
@@ -380,6 +503,8 @@
 				highlight: !mine && mentionsme(m.body),
 				reply: reply,
 				reactions: reactions,
+				status: status,
+				seen: seen,
 				actions: mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']
 			};
 		};
@@ -416,6 +541,18 @@
 		exports.togglereaction = function(emoji, item) {
 			FUNC.wssend({ type: 'react', messageid: item.id, emoji: emoji });
 		};
+
+		ON('messenger.read', function(msg) {
+			var conversation = common.current;
+			if (!conversation || common.page !== 'chat' || msg.threadid !== threadid(conversation))
+				return;
+			var item = reads.findItem('userid', msg.userid);
+			if (item)
+				item.dtread = new Date(msg.dtread);
+			else
+				reads.push({ userid: msg.userid, dtread: new Date(msg.dtread) });
+			exports.render();
+		});
 
 		ON('messenger.reaction', function(msg) {
 			var item = messages.findItem('id', msg.messageid);
@@ -472,8 +609,7 @@
 			if (!conversation || common.page !== 'chat' || model.searching)
 				return;
 
-			var threadid = conversation.kind === 'channel' ? conversation.id : (common.me.id < conversation.id ? (common.me.id + '_' + conversation.id) : (conversation.id + '_' + common.me.id));
-			if (message.threadid !== threadid)
+			if (message.threadid !== threadid(conversation))
 				return;
 
 			if (edited) {
@@ -550,6 +686,8 @@
 			exports.set('replying', null);
 			exports.set('secret', false);
 			lasttyping = 0;
+			clearTimeout2('chatdraft');
+			draftid && FUNC.draft(draftid, null);
 
 			if (model.searching)
 				exports.clearsearch();
@@ -587,24 +725,56 @@
 			exports.element.find('.composer-file').click();
 		};
 
+		// One file a request: each one may have up to 20 MB (the limit of the server), the progress counts them all
+		var MAXSIZE = 20 * 1024 * 1024;
+
 		exports.upload = function(files) {
 
-			var data = new FormData();
-			for (var i = 0; i < files.length; i++)
-				data.append('file' + i, files[i]);
+			var list = [];
+			var big = [];
+
+			for (var i = 0; i < files.length; i++) {
+				if (files[i].size > MAXSIZE)
+					big.push(files[i].name);
+				else
+					list.push(files[i]);
+			}
+
+			big.length && SETTER('notify/warning', '@(These files have more than 20 MB:) ' + FUNC.listformat(big));
+
+			if (!list.length)
+				return;
+
+			if (model.uploading) {
+				SETTER('notify/warning', '@(Wait until the files are uploaded.)');
+				return;
+			}
+
+			var conversation = common.current;
+			var total = list.reduce((sum, file) => sum + file.size, 0) || 1;
+			var done = 0;
+			var failed = [];
 
 			exports.set('uploading', 1);
 
-			UPLOAD('POST /api/upload/[openplatform]', data, function(response, err) {
+			list.wait(function(file, next) {
+				var data = new FormData();
+				data.append('file', file);
+				UPLOAD('POST /api/upload/[openplatform]', data, function(response, err) {
+					done += file.size;
+					// The person may have gone to another conversation meanwhile: the files stay where they were dropped
+					if (err || !(response instanceof Array))
+						failed.push(file.name);
+					else if (common.current === conversation)
+						exports.set('files', (model.files || []).concat(response));
+					next();
+				}, function(percentage) {
+					exports.set('uploading', Math.max(1, Math.round((done + file.size * percentage / 100) / total * 100)));
+				});
+			}, function() {
 				exports.set('uploading', 0);
-				if (err || !(response instanceof Array)) {
-					SETTER('notify/warning', '@(The files could not be uploaded.)');
-					return;
-				}
-				exports.set('files', (model.files || []).concat(response));
-				exports.element.find('.ui-mentioninput-input').focus();
-			}, function(percentage) {
-				exports.set('uploading', Math.max(1, percentage));
+				failed.length && SETTER('notify/warning', '@(The files could not be uploaded.)');
+				common.current === conversation && exports.element.find('.ui-mentioninput-input').focus();
 			});
 		};
 
@@ -614,21 +784,6 @@
 			exports.set('files', files);
 		};
 
-		ON('messenger.dropfiles', function(files) {
-			files && files.length && exports.upload(files);
-		});
-
-		ON('messenger.clipboard', function(base64) {
-			exports.set('uploading', 1);
-			AJAX('POST /api/upload/base64/[openplatform]', { file: base64 }, function(response, err) {
-				exports.set('uploading', 0);
-				if (err || !response || !response.url) {
-					SETTER('notify/warning', '@(The image could not be uploaded.)');
-					return;
-				}
-				exports.set('files', (model.files || []).concat([response]));
-			});
-		});
 
 		// ==================================
 		// Actions of a message
