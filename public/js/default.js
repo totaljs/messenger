@@ -1,320 +1,500 @@
-var MARKDOWN = {};
-var REGEXP = {};
+// Messenger: the state of the app in the browser.
+// The server sends the people, the channels and the state of the conversations through the WebSocket ("init"),
+// then every change. "common" is the global model the screens bind to.
 
-REGEXP.tag = /(<([^>]+)>)/ig;
-REGEXP.smiles = /&lt;i\sclass=&quot;(smiles|fa).*?&lt;\/i&gt;/g;
-REGEXP.users = /(\s|\<)?@[a-z0-9\-]+(\s|\>)?/g;
-REGEXP.table = /<table/g;
-REGEXP.quotes = /&quot;/g;
-REGEXP.g = /&gt;/g;
-REGEXP.l = /&lt;/g;
-REGEXP.fa = /"fa\s/g;
+var common = {};
 
-marked.setOptions({ gfm: true, breaks: true, sanitize: true, tables: true });
+common.me = null;
+common.users = [];
+common.channels = [];
+common.threads = {};       // targetid → { unread, isrecent, isunsubscribed, dtmute }
+common.current = null;     // the open conversation { kind, id, item }
+common.page = '';
+common.nav = { channels: [], users: [] };
+common.menu = [];
+common.unread = 0;
+common.online = null;
+common.volume = localStorage.getItem('messenger.sounds') === '0' ? 0 : 50;
+common.notifications = localStorage.getItem('messenger.notifications') === '1' && W.Notification && Notification.permission === 'granted';
+common.openplatform = NAV.query.openplatform || '';
 
-$(document).ready(function() {
-	setTimeout(function() {
-		EMIT('resize');
-	}, 100);
+(function() {
+	var openplatform = common.openplatform ? ('?openplatform=' + encodeURIComponent(common.openplatform)) : '';
+	// Never empty: an empty variable is not replaced in the addresses
+	ENV('openplatform', openplatform || '?');
+	DEF.api = '/api/' + openplatform;
+})();
+
+// ==================================
+// Helpers for templates
+// ==================================
+
+var AVATAR_COLORS = ['#1E6FD9', '#0F8A5F', '#B4580B', '#8E3BC2', '#C2255C', '#0B7A8A', '#5B6B00', '#A23B2A'];
+
+FUNC.avatar = function(user, size) {
+
+	if (!user)
+		return '';
+
+	size = size || 32;
+	var name = user.name || '';
+
+	if (user.photo && (/^(\/photos\/|https?:\/\/)/).test(user.photo))
+		return '<img src="{0}" class="avatar" width="{1}" height="{1}" alt="" loading="lazy" />'.format(user.photo.encode(), size);
+
+	var arr = name.trim().split(/\s+/);
+	var initials = ((arr[0] || '').substring(0, 1) + (arr[1] || '').substring(0, 1)).toUpperCase();
+	var sum = 0;
+	for (var i = 0; i < (user.id || '').length; i++)
+		sum += user.id.charCodeAt(i);
+	return '<span class="avatar avatar-initials" style="width:{1}px;height:{1}px;line-height:{1}px;font-size:{2}px;background-color:{3}" aria-hidden="true">{0}</span>'.format(initials.encode(), size, Math.round(size * 0.4), AVATAR_COLORS[sum % AVATAR_COLORS.length]);
+};
+
+Thelpers.avatar = function(user, size) {
+	return FUNC.avatar(user, size);
+};
+
+FUNC.user = function(id) {
+	return common.users.findItem('id', id);
+};
+
+// Markdown → safe HTML: the parser encodes the tags, this removes every attribute and address that could run a script
+var SAFE_TAGS = { A: 1, B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, DEL: 1, CODE: 1, PRE: 1, P: 1, BR: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, HR: 1, TABLE: 1, THEAD: 1, TBODY: 1, TR: 1, TH: 1, TD: 1, IMG: 1, SPAN: 1, DIV: 1, SUP: 1, SUB: 1 };
+var SAFE_ATTRS = { href: 1, src: 1, alt: 1, title: 1, class: 1, target: 1, rel: 1, loading: 1 };
+var SAFE_URL = /^(https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i;
+
+FUNC.sanitize = function(html) {
+
+	var template = document.createElement('template');
+	template.innerHTML = html;
+
+	var walk = function(node) {
+		var children = Array.prototype.slice.call(node.children);
+		for (var el of children) {
+
+			if (!SAFE_TAGS[el.tagName]) {
+				el.replaceWith(document.createTextNode(el.textContent));
+				continue;
+			}
+
+			for (var attr of Array.prototype.slice.call(el.attributes)) {
+				var name = attr.name.toLowerCase();
+				if (!SAFE_ATTRS[name] || ((name === 'href' || name === 'src') && !SAFE_URL.test(attr.value.trim())))
+					el.removeAttribute(attr.name);
+			}
+
+			if (el.tagName === 'A') {
+				el.setAttribute('target', '_blank');
+				el.setAttribute('rel', 'noopener noreferrer nofollow');
+			}
+
+			walk(el);
+		}
+	};
+
+	walk(template.content);
+	return template.innerHTML;
+};
+
+// Mentions are written as @[Name](id) by the composer
+var REG_MENTION = /@\[((?:\\.|[^\]\\])*)\]\(((?:\\.|[^)\\])*)\)/g;
+
+FUNC.mentionstext = function(body) {
+	return (body || '').replace(REG_MENTION, function(text, name) {
+		return '@' + name.replace(/\\(.)/g, '$1');
+	});
+};
+
+FUNC.markdown = function(body) {
+
+	var mentions = [];
+
+	// The mentions are replaced by markers before Markdown, so the parser does not see them as links
+	body = (body || '').replace(REG_MENTION, function(text, name, id) {
+		mentions.push({ name: name.replace(/\\(.)/g, '$1'), id: id.replace(/\\(.)/g, '$1') });
+		return '\u0001' + (mentions.length - 1) + '\u0002';
+	});
+
+	// A message of one or a few emoji is shown bigger
+	if ((/^(\p{Extended_Pictographic}|\p{Emoji_Component}|‍|️|\s){1,12}$/u).test(body) && !(/^[\d#*\s]+$/).test(body))
+		return '<div class="message-emoji">{0}</div>'.format(body.encode());
+
+	var html = body.markdown({ urlify: true, html: null, headlines: false, sections: false, footnotes: false, keywords: false, icons: false, charts: false });
+
+	html = FUNC.sanitize(html);
+
+	return html.replace(/\u0001(\d+)\u0002/g, function(text, index) {
+		var mention = mentions[+index];
+		var me = common.me && mention.id === common.me.id;
+		return '<span class="mention{1}">@{0}</span>'.format(mention.name.encode(), me ? ' mention-me' : '');
+	});
+};
+
+FUNC.filesize = function(size) {
+	if (!size)
+		return '';
+	if (size < 1024)
+		return size + ' B';
+	if (size < 1024 * 1024)
+		return (size / 1024).floor(1) + ' kB';
+	return (size / 1024 / 1024).floor(1) + ' MB';
+};
+
+FUNC.isimage = function(file) {
+	return (/\.(png|jpe?g|gif|webp)$/i).test(file.url);
+};
+
+FUNC.day = function(date) {
+	var today = new Date();
+	var yesterday = today.add('-1 day');
+	var format = function(d) {
+		return d.format('yyyyMMdd');
+	};
+	if (format(date) === format(today))
+		return TEXTS.today;
+	if (format(date) === format(yesterday))
+		return TEXTS.yesterday;
+	try {
+		return date.toLocaleDateString(DEF.language || undefined, { weekday: 'long', day: 'numeric', month: 'long', year: date.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+	} catch (e) {
+		return date.format('dd.MM.yyyy');
+	}
+};
+
+// ==================================
+// Real time
+// ==================================
+
+ON('online', function(value) {
+	SET('common.online', value);
+	value && common.current && FUNC.wssend({ type: 'open', kind: common.current.kind, targetid: common.current.id, visible: !document.hidden });
 });
 
-$(window).on('resize', function() {
-	EMIT('resize');
+FUNC.wssend = function(msg) {
+	SETTER('websocket/send', msg);
+};
+
+ON('message', function(msg) {
+
+	switch (msg.type) {
+
+		case 'init':
+			common.threads = {};
+			for (var thread of msg.threads)
+				common.threads[thread.targetid] = thread;
+			FUNC.directory(msg);
+			EMIT('messenger.ready');
+			break;
+
+		case 'directory':
+			FUNC.directory(msg);
+			break;
+
+		case 'online':
+			var user = FUNC.user(msg.id);
+			if (user) {
+				user.online = msg.online;
+				FUNC.nav();
+				EMIT('messenger.online', user);
+			}
+			break;
+
+		case 'thread':
+			common.threads[msg.thread.targetid] = msg.thread;
+			FUNC.nav();
+			break;
+
+		case 'message':
+			FUNC.incoming(msg.message, msg.edited);
+			break;
+
+		case 'typing':
+			EMIT('messenger.typing', msg);
+			break;
+
+		case 'error':
+			EMIT('messenger.error', msg);
+			SETTER('notify/warning', TEXTS.error);
+			break;
+	}
 });
 
-ON('resize', function() {
-	var $w = $(window);
-	var height = $w.height();
+FUNC.directory = function(msg) {
 
-	var msgbox = $('#messagebox');
-	if (!msgbox.length)
+	var first = !common.me;
+
+	SET('common.me', msg.me);
+	SET('common.users', msg.users);
+	SET('common.channels', msg.channels);
+
+	var theme = msg.me.theme || 'auto';
+	var dark = theme === 'dark' || (theme === 'auto' && W.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+	$('body').tclass('ui-dark', dark);
+
+	FUNC.menu();
+	FUNC.nav();
+
+	if (first) {
+		$('body').rclass('invisible', 100);
+	} else if (common.current) {
+		// The open conversation may have been renamed or removed
+		var item = common.current.kind === 'channel' ? common.channels.findItem('id', common.current.id) : FUNC.user(common.current.id);
+		if (item) {
+			common.current.item = item;
+			UPD('common.current');
+		} else
+			REDIRECT('/');
+	}
+
+	EMIT('messenger.directory');
+};
+
+FUNC.isadmin = function() {
+	return !!(common.me && common.me.issa);
+};
+
+FUNC.menu = function() {
+	var menu = [];
+	var keys = ['tasks', 'favorites'];
+	if (FUNC.isadmin())
+		keys.push('users', 'channels', 'settings');
+	keys.push('account');
+	for (var key of keys) {
+		var item = CLONE(TEXTS.menu[key]);
+		item.id = key;
+		item.active = common.page === key;
+		menu.push(item);
+	}
+	SET('common.menu', menu);
+};
+
+// The lists of the side bar
+FUNC.nav = function() {
+
+	var nav = { channels: [], users: [], admin: FUNC.isadmin() };
+	var unread = 0;
+	var now = new Date();
+	var current = common.current;
+
+	for (var channel of common.channels) {
+		var thread = common.threads[channel.id] || EMPTYOBJECT;
+		var item = { id: channel.id, name: channel.name, linker: channel.linker, unread: thread.isunsubscribed ? 0 : thread.unread, muted: thread.dtmute && new Date(thread.dtmute) > now, isunsubscribed: thread.isunsubscribed };
+		item.active = current && current.kind === 'channel' && current.id === channel.id;
+		item.search = channel.name.toSearch();
+		unread += item.unread || 0;
+		nav.channels.push(item);
+	}
+
+	for (var user of common.users) {
+		var thread = common.threads[user.id] || EMPTYOBJECT;
+		var me = common.me && user.id === common.me.id;
+		var active = current && current.kind === 'user' && current.id === user.id;
+		if (!me && !thread.isrecent && !thread.unread && !active)
+			continue;
+		var item = { id: user.id, name: user.name, linker: user.linker, online: me || user.online, me: me, unread: thread.unread, muted: thread.dtmute && new Date(thread.dtmute) > now };
+		item.active = active;
+		item.search = user.name.toSearch();
+		unread += item.unread || 0;
+		nav.users.push(item);
+	}
+
+	// The person first, then the others by name
+	nav.users.sort((a, b) => a.me ? -1 : b.me ? 1 : a.name.localeCompare(b.name));
+
+	SET('common.nav', nav);
+	SET('common.unread', unread);
+	FUNC.filtersidebar();
+	EMIT('messenger.nav');
+};
+
+FUNC.filtersidebar = function() {
+	var q = ($('.sidebarsearch').val() || '').toSearch();
+	$('.sidebar .thread').each(function() {
+		var el = $(this);
+		el.tclass('hidden', !!q && el.attrd('search').indexOf(q) === -1);
+	});
+};
+
+$(document).on('input', '.sidebarsearch', function() {
+	setTimeout2('sidebarsearch', FUNC.filtersidebar, 100);
+});
+
+// A new or edited message from the server
+FUNC.incoming = function(message, edited) {
+
+	message.dtcreated = message.dtcreated ? new Date(message.dtcreated) : new Date();
+	EMIT('messenger.message', message, edited);
+
+	if (edited || !common.me || message.userid === common.me.id)
 		return;
 
-	if (msgbox.hasClass('hidden'))
-		msgbox = 0;
-	else
-		msgbox = msgbox.height();
+	var kind = message.threadid.indexOf('_') === -1 ? 'channel' : 'user';
+	var targetid = kind === 'channel' ? message.threadid : message.userid;
+	var thread = common.threads[targetid] || EMPTYOBJECT;
+	var reading = common.current && common.current.kind === kind && common.current.id === targetid && !document.hidden;
 
-	var header = $('#header').height();
+	if (reading || thread.isunsubscribed || (thread.dtmute && new Date(thread.dtmute) > new Date()))
+		return;
 
-	$('#content').css({ 'margin-top': header }).css('height', height - header - (msgbox));
-	var tmp = $('#panel');
-	tmp.css('height', height - tmp.offset().top);
-});
+	common.volume && SETTER('sounds/play', 'message');
 
-function highlight(el) {
-	$(el).find('pre code').each(function(i, block) {
-		hljs.highlightBlock(block);
-	});
-	return el;
-}
-
-function scrollBottom() {
-	var el = $('#content');
-	el.scrollTop(el.get(0).scrollHeight);
-}
-
-Tangular.register('markdown', function(value) {
-	var xss = marked_xss_parse(value, this.user.sa);
-
-	MARKDOWN.message = this;
-	MARKDOWN.html = marked(marked_features(xss.body)).replace(REGEXP.smiles, function(text) {
-		return text.replace(REGEXP.l, '<').replace(REGEXP.g, '>').replace(REGEXP.quotes, '"');
-	}).replace(/<img/g, '<img class="img-responsive"').replace(REGEXP.table, '<table class="table table-bordered"').replace(/<a\s/g, '<a target="_blank"');
-
-	if (!MARKDOWN.html.replace(REGEXP.tag, '').trim())
-		MARKDOWN.html = MARKDOWN.html.replace(REGEXP.fa, '"fa fa-2x ');
-
-	MARKDOWN.html = MARKDOWN.html.replace(REGEXP.users, function(text) {
-		var index = text.indexOf('@');
-		var l = text.substring(text.length - 1);
-		var u = current.users.findItem('linker', text.substring(index + 1).trim());
-		if (l !== ' ' && l !== '>')
-			l = '';
-		return u ? ((text.substring(0, index) + '<a href="javascript:void(0)" class="b userlinker" data-linker="{2}">{1}</a>'.format(u.picture, Tangular.helpers.encode(u.name), u.linker)) + l) : text;
-	}).trim();
-
-	xss.body = MARKDOWN.html;
-	MARKDOWN.html = marked_xss_inject(xss, this.user.sa);
-
-	EMIT('messenger.render', MARKDOWN);
-	return MARKDOWN.html;
-});
-
-function marked_xss_parse(body, can) {
-	var xss_script = /<script.*?>.*?<\/script>/igm;
-	var beg = -1;
-	var obj = {};
-	obj.body = body;
-	obj.cache = [];
-
-	if (!can)
-		return obj;
-
-	while (true) {
-		beg = obj.body.indexOf('```xss', beg);
-		if (beg === -1)
-			return obj;
-		var end = obj.body.indexOf('```', beg + 6);
-		if (end === -1)
-			return obj;
-		obj.cache.push(obj.body.substring(beg + 6, end).replace(xss_script, ''));
-		obj.body = obj.body.substring(0, beg) + '$$' + (obj.cache.length - 1) + '$$' + obj.body.substring(end + 3);
-	}
-}
-function marked_xss_inject(obj, can) {
-
-	return can ? obj.body.replace(/\$\$\d+\$\$/g, function(id) {
-		return obj.cache[+id.replace(/\$/g, '')];
-	}) : obj.body;
-}
-
-function marked_features(str) {
-	var builder = [];
-	var beg = 0;
-	var skip = false;
-
-	for (var i = 0, length = str.length; i < length; i++) {
-		var c = String.fromCharCode(str.charCodeAt(i));
-
-		if (c === '`') {
-			!skip && builder.push(smilefy(mailify(urlify(str.substring(beg, i)))));
-			skip = !skip;
-			!skip && (beg = i + 1);
-			builder.push(c);
-		} else if (skip)
-			builder.push(c);
-	}
-
-	var tmp = str.substring(beg, str.length);
-	tmp && builder.push(smilefy(mailify(urlify(tmp))));
-	return builder.join('');
-}
-
-
-function smilefy(str) {
-	var db = { ':-)': 1, ':)': 1, ';)': 8, ':D': 0, '8)': 5, ':((': 7, ':(': 3, ':|': 2, ':P': 6, ':O': 4, ':*': 9, '+1': 10, '1': 11, '\/': 12 };
-	return str.replace(/(\-1|[:;8O\-)DP(|\*]|\+1){1,3}/g, function(match) {
-		if (match === '-1')
-			return match;
-		var smile = db[match.replace('-', '')];
-		return smile === undefined ? match : '<i class="smiles smiles-' + smile + '"></i>';
-	}).replace(/\:[a-z0-9\-]+\:/g, function(text) {
-		return '<i class="fa fa-' + text.substring(1, text.length - 1) + '"></i>';
-	});
-}
-
-function urlify(str, a) {
-	return str.replace(/(((https?:\/\/)|(www\.))[^\s]+)/g, function(url, b, c) {
-
-		// Check the markdown
-		var l = url.substring(url.length - 1, url.length);
-		var p = url.substring(url.length - 2, url.length - 1);
-
-		if (l === ')' || l === '>' || p === ')' || p === '>')
-			return url;
-
-		var len = url.length;
-		l = url.substring(len - 1);
-		if (l === ')')
-			return url;
-		if (l === '.' || l === ',')
-			url = url.substring(0, len - 1);
-		else
-			l = '';
-		var raw = url;
-		url = c === 'www.' ? 'http://' + url : url;
-		return (a ? '<a href="{0}" target="_blank">{1}</a>'.format(url, raw) : '[' + raw + '](' + url + ')') + l;
-	});
-}
-
-function mailify(str, a) {
-	return str.replace(/(?:[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*|"(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21\x23-\x5b\x5d-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])*")@(?:(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?|\[(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?|[a-z0-9-]*[a-z0-9]:(?:[\x01-\x08\x0b\x0c\x0e-\x1f\x21-\x5a\x53-\x7f]|\\[\x01-\x09\x0b\x0c\x0e-\x7f])+)\])/g, function(m) {
-		var len = m.length;
-		var l = m.substring(len - 1);
-		if (l === '.' || l === ',')
-			m = m.substring(0, len - 1);
-		else
-			l = '';
-		return (a ? '<a href="mailto:{0}">{0}</a>'.format(m) : '[' + m + '](mailto:' + m + ')') + l;
-	});
-}
-
-function hashtagify(str) {
-	var beg = -1;
-	while (true) {
-		beg = str.indexOf('#', beg);
-		if (beg === -1)
-			return str;
-
-		var p = str.substring(beg - 1, beg);
-		if (p && p !== ' ') {
-			beg++;
-			continue;
-		}
-
-		var end = str.length;
-
-		for (var i = beg; i < beg + 15; i++) {
-			var c = str.charCodeAt(i);
-			switch (c) {
-				case 32:
-				case 44:
-				case 45:
-				case 46:
-				case 58:
-				case 59:
-					end = i;
-					break;
-			}
-		}
-
-		var hash = str.substring(beg, end);
-		str = str.replace(hash, '');
-	}
-}
-
-function findfiles(str) {
-	var match = str.match(/\[.*?\]\(\/download\/.*?\)/g);
-	if (!match)
-		return null;
-	var files = [];
-	for (var i = 0, length = match.length; i < length; i++) {
-		var text = match[i].trim();
-		var index = text.indexOf('(');
-		var name = text.substring(1, index - 1);
-		var url = text.substring(index + 1, text.length - 1);
-		files.push({ name: name, url: url });
-	}
-	return files;
-}
-
-function findusers(str) {
-	var match = str.match(REGEXP.users);
-	if (!match)
-		return null;
-	var users = {};
-	var is = false;
-	for (var i = 0, length = match.length; i < length; i++) {
-		var text = match[i].trim();
-		var beg = text.indexOf('@');
-		var end = text.indexOf(' ', beg);
-		text = text.substring(beg + 1, end === -1 ? text.length : end);
-		var user = current.users.findItem('linker', text);
-		if (user) {
-			is = true;
-			users[user.id] = true;
-		}
-	}
-	return is ? users : null;
-}
-
-function newest(a, b) {
-	return a.substring(0, 14).parseInt() >= b.substring(0, 14).parseInt();
-}
-
-Tangular.register('body', function(value) {
-	return smilefy(urlify(mailify(value.replace(/\`.*?\`/g, function(text) {
-		return '<code>' + text.replace(/\`/g, '') + '</code>';
-	}), true), true));
-});
-
-Tangular.register('def', function(value, def) {
-	return value === '' || value == null ? def : value;
-});
-
-function marked_video(selector) {
-	selector.find('.lang-video').each(function() {
-		var el = $(this);
-		var html = el.html();
-		if (html.indexOf('youtube') !== -1)
-			el.parent().replaceWith('<div class="video-container"><div class="video"><iframe src="https://www.youtube.com/embed/' + Tangular.helpers.encode(html.split('v=')[1] || '') + '" frameborder="0" allowfullscreen></iframe></div></div>');
-		else if (html.indexOf('vimeo') !== -1)
-			el.parent().replaceWith('<div class="video-container"><div class="video"><iframe src="//player.vimeo.com/video/' + Tangular.helpers.encode(html.substring(html.lastIndexOf('/') + 1)) + '" frameborder="0" allowfullscreen></iframe></div></div>');
-	});
-}
-
-function marked_iframe(selector) {
-	selector.find('.lang-iframe').each(function() {
-		var el = $(this);
-		el.parent().replaceWith('<div class="iframe"><iframe src="' + Tangular.helpers.encode(el.html()) + '" frameborder="0"></iframe></div>');
-	});
-}
-
-// CodeMirror Autosuggest
-// https://github.com/samdark/codemirror-autosuggest
-
-(function (mod) {
-	mod(CodeMirror);
-})(function (CodeMirror) {
-	'use strict';
-	CodeMirror.defineOption('autoSuggest', [], function (cm, value) {
-		cm.on('inputRead', function (cm, change) {
-			var mode = cm.getModeAt(cm.getCursor());
-			for (var i = 0, len = value.length; i < len; i++) {
-				if (mode.name === value[i].mode && change.text[0] === value[i].startChar) {
-					(function(i) {
-						cm.showHint({
-							completeSingle: false,
-							hint: function (cm) {
-								var cur = cm.getCursor();
-								var token = cm.getTokenAt(cur);
-								var start = token.start + 1;
-								var end = token.end;
-								return {
-									list: value[i].listCallback(cm.getValue().substring(start, end)),
-									from: CodeMirror.Pos(cur.line, start),
-									to: CodeMirror.Pos(cur.line, end)
-								};
-							}
-						});
-					})(i);
-				}
-			}
+	if (common.notifications && document.hidden) {
+		var author = FUNC.user(message.userid);
+		var channel = kind === 'channel' ? common.channels.findItem('id', targetid) : null;
+		var title = channel ? TEXTS.newmessagein.format(channel.name) : TEXTS.newmessage.format(author ? author.name : '');
+		var body = FUNC.mentionstext(message.body).max(120) || TEXTS.file;
+		SETTER('nativenotifications/show', title, body, function() {
+			W.focus();
+			REDIRECT(channel ? ('/channels/' + channel.linker + '/') : ('/users/' + author.linker + '/'));
 		});
-	});
+	}
+};
+
+// The server knows if the window is hidden: then the messages are counted as unread
+document.addEventListener('visibilitychange', function() {
+	FUNC.wssend({ type: 'visible', value: !document.hidden });
 });
 
-// CodeMirror PlaceHolder
-// https://codemirror.net/addon/display/placeholder.js
-!function(a){"object"==typeof exports&&"object"==typeof module?a(require("../../lib/codemirror")):"function"==typeof define&&define.amd?define(["../../lib/codemirror"],a):a(CodeMirror)}(function(a){function b(a){a.state.placeholder&&(a.state.placeholder.parentNode.removeChild(a.state.placeholder),a.state.placeholder=null)}function c(a){b(a);var c=a.state.placeholder=document.createElement("pre");c.style.cssText="height: 0; overflow: visible",c.className="CodeMirror-placeholder";var d=a.getOption("placeholder");"string"==typeof d&&(d=document.createTextNode(d)),c.appendChild(d),a.display.lineSpace.insertBefore(c,a.display.lineSpace.firstChild)}function d(a){f(a)&&c(a)}function e(a){var d=a.getWrapperElement(),e=f(a);d.className=d.className.replace(" CodeMirror-empty","")+(e?" CodeMirror-empty":""),e?c(a):b(a)}function f(a){return 1===a.lineCount()&&""===a.getLine(0)}a.defineOption("placeholder","",function(c,f,g){var h=g&&g!=a.Init;if(f&&!h)c.on("blur",d),c.on("change",e),c.on("swapDoc",e),e(c);else if(!f&&h){c.off("blur",d),c.off("change",e),c.off("swapDoc",e),b(c);var i=c.getWrapperElement();i.className=i.className.replace(" CodeMirror-empty","")}f&&!c.hasFocus()&&d(c)})});
+// ==================================
+// Actions of the side bar
+// ==================================
+
+FUNC.togglesounds = function() {
+	var value = common.volume ? 0 : 50;
+	localStorage.setItem('messenger.sounds', value ? '1' : '0');
+	SET('common.volume', value);
+};
+
+FUNC.togglenotifications = function() {
+
+	if (common.notifications) {
+		localStorage.setItem('messenger.notifications', '0');
+		SET('common.notifications', false);
+		return;
+	}
+
+	if (!W.Notification) {
+		SETTER('message/warning', TEXTS.notificationsblocked);
+		return;
+	}
+
+	Notification.requestPermission().then(function(permission) {
+		var is = permission === 'granted';
+		localStorage.setItem('messenger.notifications', is ? '1' : '0');
+		SET('common.notifications', is);
+		!is && SETTER('message/warning', TEXTS.notificationsblocked);
+	});
+};
+
+FUNC.togglemenu = function() {
+	$('body').tclass('showmenu');
+};
+
+FUNC.logout = function() {
+	TAPI('Account|logout', function() {
+		location.href = '/';
+	});
+};
+
+FUNC.newconversation = function(el) {
+	var opt = {};
+	opt.element = el;
+	opt.placeholder = TEXTS.find;
+	opt.items = common.users.map(function(user) {
+		return { id: user.id, name: user.name, linker: user.linker };
+	});
+	opt.callback = function(item) {
+		REDIRECT('/users/' + item.linker + '/');
+	};
+	SETTER('directory/show', opt);
+};
+
+FUNC.hideconversation = function(el) {
+	var id = el.attrd('id');
+	FUNC.wssend({ type: 'hide', targetid: id });
+	if (common.current && common.current.kind === 'user' && common.current.id === id)
+		REDIRECT('/');
+};
+
+// Files and pictures from the clipboard or dropped on the page go to the open conversation
+FUNC.clipboardimage = function(data) {
+	common.page === 'chat' && EMIT('messenger.clipboard', data);
+};
+
+FUNC.dropcheck = function() {
+	return common.page === 'chat';
+};
+
+FUNC.dropfiles = function(files) {
+	common.page === 'chat' && EMIT('messenger.dropfiles', files);
+};
+
+// ==================================
+// Routing
+// ==================================
+
+FUNC.reloadpage = function() {
+	$('body').rclass('showmenu');
+	var plugin = PLUGINS[common.page];
+	plugin && plugin.reload && plugin.reload();
+};
+
+FUNC.showpage = function(page, current) {
+	common.current = current || null;
+	SET('common.current', common.current);
+	SET('common.page', page);
+	EMIT('messenger.current', common.current);
+	FUNC.menu();
+	FUNC.nav();
+	FUNC.wssend({ type: 'open', kind: current ? current.kind : null, targetid: current ? current.id : null, visible: !document.hidden });
+	$('body').rclass('showmenu');
+};
+
+MIDDLEWARE('ready', function(next) {
+	WAIT(() => common.me, next);
+});
+
+NAV.clientside('.jR');
+
+ROUTE('/', () => FUNC.showpage('tasks'), 'ready');
+ROUTE('/favorites/', () => FUNC.showpage('favorites'), 'ready');
+ROUTE('/account/', () => FUNC.showpage('account'), 'ready');
+ROUTE('/admin/people/', () => FUNC.showpage(FUNC.isadmin() ? 'users' : 'tasks'), 'ready');
+ROUTE('/admin/channels/', () => FUNC.showpage(FUNC.isadmin() ? 'channels' : 'tasks'), 'ready');
+ROUTE('/admin/settings/', () => FUNC.showpage(FUNC.isadmin() ? 'settings' : 'tasks'), 'ready');
+
+ROUTE('/channels/{linker}/', function(linker) {
+	var item = common.channels.findItem('linker', linker);
+	if (item)
+		FUNC.showpage('chat', { kind: 'channel', id: item.id, item: item });
+	else
+		REDIRECT('/');
+}, 'ready');
+
+ROUTE('/users/{linker}/', function(linker) {
+	var item = common.users.findItem('linker', linker);
+	if (item)
+		FUNC.showpage('chat', { kind: 'user', id: item.id, item: item });
+	else
+		REDIRECT('/');
+}, 'ready');
+
+Thelpers.filesize = function(size) {
+	return FUNC.filesize(size);
+};
+
+ON('@flag showloading', function() {
+	SETTER('loading/show');
+});
+
+ON('@flag hideloading', function() {
+	SETTER('loading/hide', 500);
+});
+
+ON('@flag saved', function() {
+	SETTER('notify/success', TEXTS.saved);
+});
+
+ON('@flag copied', function() {
+	SETTER('notify/success', TEXTS.copied);
+});

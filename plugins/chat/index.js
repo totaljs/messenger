@@ -1,0 +1,345 @@
+exports.icon = 'ti ti-comments';
+exports.name = '@(Chat)';
+exports.position = 1;
+exports.visible = () => true;
+exports.hidden = true;
+exports.import = 'forms.html';
+
+var SAFE_INLINE = { png: 1, jpg: 1, jpeg: 1, gif: 1, webp: 1 };
+var PAGE = 30;
+
+exports.install = function() {
+	ROUTE('+SOCKET /api/socket/ <512KB', socket);
+	ROUTE('+POST /api/upload/ @upload <20MB', upload);
+	ROUTE('+POST /api/upload/base64/ <8MB', upload_base64);
+	ROUTE('FILE /download/*.*', download);
+};
+
+// ==================================
+// WebSocket
+// ==================================
+
+function socket($) {
+
+	$.autodestroy(NOOP);
+
+	$.on('open', function(client) {
+
+		var user = MAIN.users[client.user.id];
+		if (!user || user.isblocked) {
+			client.close(4001, 'unauthorized');
+			return;
+		}
+
+		client.mobile = (/mobile|android|iphone|ipad/i).test(client.headers['user-agent'] || '');
+
+		var msg = FUNC.directory(user);
+		msg.type = 'init';
+		msg.me = FUNC.publicme(user);
+		msg.threads = [];
+
+		var threads = MAIN.threads[user.id];
+		if (threads) {
+			for (var key in threads)
+				msg.threads.push(FUNC.publicthread(threads[key]));
+		}
+
+		client.send(msg);
+
+		if (FUNC.realtime_bind(client)) {
+			user.online = true;
+			user.dtlogged = NOW;
+			DATA.modify('tbl_user', { dtlogged: NOW }).schema(CONF.schema).id(user.id).callback(NOOP);
+			FUNC.realtime_all({ type: 'online', id: user.id, online: true });
+			EMIT('messenger.open', user, client);
+		}
+	});
+
+	$.on('close', function(client) {
+		var user = MAIN.users[client.user.id];
+		if (FUNC.realtime_unbind(client) && user) {
+			user.online = false;
+			FUNC.realtime_all({ type: 'online', id: user.id, online: false });
+			EMIT('messenger.close', user, client);
+		}
+	});
+
+	$.on('message', function(client, msg) {
+
+		var user = MAIN.users[client.user.id];
+		if (!user || !msg || typeof(msg.type) !== 'string')
+			return;
+
+		EMIT('messenger.data', user, client, msg);
+
+		var thread;
+
+		switch (msg.type) {
+
+			// The person opened a conversation (or left all of them: "targetid" is empty)
+			case 'open':
+				var conversation = msg.targetid ? FUNC.conversation(user, msg.kind, msg.targetid) : null;
+				client.kind = conversation ? conversation.kind : null;
+				client.targetid = conversation ? conversation.targetid : null;
+				client.visible = msg.visible !== false;
+				if (conversation && client.visible)
+					read(user, conversation);
+				break;
+
+			// The window of the browser was hidden or shown again
+			case 'visible':
+				client.visible = msg.value !== false;
+				if (client.visible && client.targetid) {
+					conversation = FUNC.conversation(user, client.kind, client.targetid);
+					conversation && read(user, conversation);
+				}
+				break;
+
+			case 'typing':
+				if (!client.targetid || user.isblocked)
+					return;
+				conversation = FUNC.conversation(user, client.kind, client.targetid);
+				if (conversation) {
+					var typing = { type: 'typing', userid: user.id, kind: conversation.kind, targetid: conversation.kind === 'channel' ? conversation.targetid : user.id };
+					for (var userid of FUNC.recipients(user, conversation)) {
+						if (userid !== user.id)
+							FUNC.realtime_send(userid, typing);
+					}
+				}
+				break;
+
+			case 'send':
+				msg.mobile = client.mobile;
+				FUNC.send(user, msg).catch(function(e) {
+					client.send({ type: 'error', ref: msg.ref, error: typeof(e) === 'string' || typeof(e) === 'number' ? e : 500 });
+				});
+				break;
+
+			// Mute or unmute a conversation for an hour
+			case 'mute':
+				conversation = FUNC.conversation(user, msg.kind, msg.targetid);
+				if (conversation) {
+					thread = FUNC.thread(user.id, conversation.targetid);
+					thread.dtmute = FUNC.ismuted(thread) ? null : NOW.add('1 hour');
+					FUNC.thread_save(thread);
+					FUNC.realtime_send(user.id, { type: 'thread', thread: FUNC.publicthread(thread) });
+				}
+				break;
+
+			// Mark as unread
+			case 'unread':
+				conversation = FUNC.conversation(user, msg.kind, msg.targetid);
+				if (conversation) {
+					thread = FUNC.thread(user.id, conversation.targetid);
+					thread.unread = Math.max(thread.unread, 1);
+					FUNC.thread_save(thread);
+					FUNC.realtime_send(user.id, { type: 'thread', thread: FUNC.publicthread(thread) });
+				}
+				break;
+
+			// Hide a direct conversation from the list until a new message comes
+			case 'hide':
+				if (MAIN.users[msg.targetid]) {
+					thread = FUNC.thread(user.id, msg.targetid);
+					thread.isrecent = false;
+					thread.unread = 0;
+					FUNC.thread_save(thread);
+					FUNC.realtime_send(user.id, { type: 'thread', thread: FUNC.publicthread(thread) });
+				}
+				break;
+		}
+	});
+}
+
+// The person reads a conversation: no unread messages, a direct one is shown in the list
+function read(user, conversation) {
+	var thread = FUNC.thread(user.id, conversation.targetid);
+	if (thread.unread || (conversation.kind === 'user' && !thread.isrecent && user.id !== conversation.targetid)) {
+		thread.unread = 0;
+		if (conversation.kind === 'user' && user.id !== conversation.targetid)
+			thread.isrecent = true;
+		FUNC.thread_save(thread);
+		FUNC.realtime_send(user.id, { type: 'thread', thread: FUNC.publicthread(thread) });
+	}
+}
+
+// ==================================
+// Messages
+// ==================================
+
+NEWACTION('Messages|list', {
+	name: 'Messages of a conversation',
+	route: '+API ?',
+	input: '*kind:{channel|user}, *id:String, before:Date, q:String',
+	user: true,
+	action: async function($, model) {
+
+		var user = FUNC.me($);
+		var conversation = FUNC.conversation(user, model.kind, model.id);
+
+		if (!conversation) {
+			$.invalid(404);
+			return;
+		}
+
+		var builder = DATA.find('tbl_message').schema(CONF.schema);
+		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,dtupdated,dtcreated');
+		builder.where('threadid', conversation.threadid);
+		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
+
+		if (model.q)
+			builder.search('search', model.q.toSearch());
+
+		if (model.before)
+			builder.where('dtcreated', '<', model.before);
+
+		builder.sort('dtcreated', true);
+		builder.take(PAGE);
+
+		var items = await builder.promise($);
+		items.reverse();
+		$.callback({ items: items, more: items.length === PAGE });
+	}
+});
+
+NEWACTION('Messages|files', {
+	name: 'Files of a conversation',
+	route: '+API ?',
+	input: '*kind:{channel|user}, *id:String',
+	user: true,
+	action: async function($, model) {
+
+		var user = FUNC.me($);
+		var conversation = FUNC.conversation(user, model.kind, model.id);
+
+		if (!conversation) {
+			$.invalid(404);
+			return;
+		}
+
+		var builder = DATA.find('tbl_message').schema(CONF.schema);
+		builder.fields('id,userid,files,dtcreated');
+		builder.where('threadid', conversation.threadid);
+		builder.where('files IS NOT NULL');
+		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
+		builder.sort('dtcreated', true);
+		builder.take(100);
+
+		var response = await builder.promise($);
+		var output = [];
+
+		for (var message of response) {
+			for (var file of message.files) {
+				file.userid = message.userid;
+				file.dtcreated = message.dtcreated;
+				output.push(file);
+			}
+		}
+
+		$.callback(output);
+	}
+});
+
+// Sends a message from code (a robot, another app through the pipe): the person must exist
+NEWACTION('Messages|send', {
+	name: 'Send a message',
+	route: '+API ?',
+	input: '*kind:{channel|user}, *targetid:String, id:String, body:String, files:[Object], secret:Boolean',
+	user: true,
+	action: async function($, model) {
+		try {
+			var message = await FUNC.send(FUNC.me($), model);
+			$.success(message.id);
+		} catch (e) {
+			FUNC.invalid($, e);
+		}
+	}
+});
+
+// ==================================
+// Files
+// ==================================
+
+async function upload($) {
+
+	var output = [];
+
+	for (var file of $.files) {
+		var id = UID();
+		var meta = await file.fs('files', id);
+		output.push(fileinfo(id, meta));
+	}
+
+	$.json(output);
+}
+
+async function upload_base64($) {
+
+	var data = $.body.file;
+	var type = typeof(data) === 'string' ? data.base64ContentType() : '';
+	var ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' }[type];
+
+	if (!ext) {
+		$.invalid('@(Choose an image)');
+		return;
+	}
+
+	var id = UID();
+	var meta = await FILESTORAGE('files').save(id, 'clipboard.' + ext, data.base64ToBuffer());
+	$.json(fileinfo(id, meta));
+}
+
+function fileinfo(id, meta) {
+	var obj = {};
+	obj.name = meta.name;
+	obj.url = '/download/{0}.{1}'.format(id.sign(MAIN.db.secret), meta.ext);
+	obj.size = meta.size;
+	obj.type = meta.type;
+	if (meta.width) {
+		obj.width = meta.width;
+		obj.height = meta.height;
+	}
+	return obj;
+}
+
+// The ids are signed: nobody can guess the address of a file. Only images are shown in the browser,
+// every other file is downloaded (an HTML or SVG file must not run on the address of the app).
+function download($) {
+
+	var name = $.split[1] || '';
+	var index = name.lastIndexOf('.');
+	var hash = index === -1 ? name : name.substring(0, index);
+	var ext = index === -1 ? '' : name.substring(index + 1).toLowerCase();
+	var id = hash.substring(0, hash.indexOf('-', 10));
+
+	if (id && hash === id.sign(MAIN.db.secret))
+		$.filefs('files', id, !SAFE_INLINE[ext]);
+	else
+		$.invalid(404);
+}
+
+// ==================================
+// Cleaning
+// ==================================
+
+ON('service', function(counter) {
+
+	if (counter % 10 !== 0)
+		return;
+
+	// Secret messages expire after a day
+	DATA.remove('tbl_message').schema(CONF.schema).where('dtexpire<timezone(\'utc\'::text, now())').callback(NOOP);
+
+	// The end of a mute is sent to the person
+	for (var userid in MAIN.threads) {
+		var threads = MAIN.threads[userid];
+		for (var key in threads) {
+			var thread = threads[key];
+			if (thread.dtmute && thread.dtmute < NOW) {
+				thread.dtmute = null;
+				FUNC.thread_save(thread);
+				FUNC.realtime_send(userid, { type: 'thread', thread: FUNC.publicthread(thread) });
+			}
+		}
+	}
+});

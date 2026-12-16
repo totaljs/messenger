@@ -1,0 +1,69 @@
+<ui-component name="miniform" path="common.form" config="if:formfiles;icon:ti ti-paperclip;title:@(Files of the conversation);reload:formfiles/reload;closeesc:1;closeoutside:1;width:560" class="hidden" plugin="formfiles">
+	<div class="padding">
+		<ui-bind path="?.items" config="template" class="block">
+			<script type="text/html">
+				{{ if value && value.length }}
+				<ul class="fileslist">
+					{{ foreach m in value }}
+					<li>
+						<a href="{{ m.url }}" {{ if !m.image }}download="{{ m.name }}"{{ fi }} target="_blank" rel="noopener">
+							{{ if m.image }}<img src="{{ m.url }}" alt="" loading="lazy" />{{ else }}<i class="ti ti-file" aria-hidden="true"></i>{{ fi }}
+							<span class="hellip">{{ m.name }}</span>
+						</a>
+						<span class="gray">{{ m.author }} · {{ m.size | filesize }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span>
+					</li>
+					{{ end }}
+				</ul>
+				{{ else }}
+				<p class="emptytext">@(Nobody has sent a file here yet.)</p>
+				{{ fi }}
+			</script>
+		</ui-bind>
+	</div>
+	<nav>
+		<button name="cancel">@(Close)</button>
+	</nav>
+</ui-component>
+
+<ui-component name="miniform" path="common.form" config="if:formhelp;icon:ti ti-question-circle;title:@(Formatting of messages);closeesc:1;closeoutside:1;width:560" class="hidden">
+	<div class="padding help-markdown">
+		<p>@(Messages are written in Markdown:)</p>
+		<table>
+			<tr><td><code>*@(bold)*</code></td><td><b>@(bold)</b></td></tr>
+			<tr><td><code>_@(italic)_</code></td><td><i>@(italic)</i></td></tr>
+			<tr><td><code>~@(crossed out)~</code></td><td><del>@(crossed out)</del></td></tr>
+			<tr><td><code>`@(code)`</code></td><td><code>@(code)</code></td></tr>
+			<tr><td><code>[@(link)](https://www.totaljs.com)</code></td><td><a href="javascript:void(0)">@(link)</a></td></tr>
+			<tr><td><code>- @(item)</code></td><td>@(a list)</td></tr>
+			<tr><td><code>&gt; @(quote)</code></td><td>@(a quote)</td></tr>
+			<tr><td><code>```</code> @(lines) <code>```</code></td><td>@(a block of code)</td></tr>
+		</table>
+		<p>@(Type <b>@</b> to mention a person. Press <b>Enter</b> to send, <b>Shift+Enter</b> for a new line and <b>Arrow up</b> to edit your last message.)</p>
+		<p>@(Paste an image or drop files on the page to attach them.)</p>
+	</div>
+	<nav>
+		<button name="cancel">@(Close)</button>
+	</nav>
+</ui-component>
+
+<script>
+
+	PLUGIN('formfiles', function(exports) {
+
+		exports.reload = function() {
+			var conversation = common.current;
+			exports.set('items', []);
+			conversation && exports.tapi('Messages|files ERROR', { kind: conversation.kind, id: conversation.id }, function(response) {
+				for (var m of response) {
+					var user = FUNC.user(m.userid);
+					m.author = user ? user.name : '';
+					m.image = FUNC.isimage(m);
+					m.dtcreated = new Date(m.dtcreated);
+				}
+				exports.set('items', response);
+			});
+		};
+
+	});
+
+</script>

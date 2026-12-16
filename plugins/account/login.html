@@ -1,0 +1,89 @@
+@{layout('')}
+@{title(CONF.name)}
+
+<!DOCTYPE html>
+<html lang="@{language || 'en'}">
+<head>
+	<meta charset="utf-8" />
+	<meta name="format-detection" content="telephone=no" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<meta name="robots" content="noindex,nofollow" />
+	<link rel="apple-touch-icon" href="/icon.png" />
+	<link href="@{'%cdn'}/spa.min@20.css" rel="stylesheet" />
+	<script src="@{'%cdn'}/spa.min@20.js"></script>
+	<script src="@{REPO.ui}"></script>
+	@{import('meta', 'head', 'default.css', 'favicon.ico')}
+	<style>
+		:root { --color: @{CONF.color}; }
+	</style>
+</head>
+<body class="loginpage">
+
+	<ui-component name="exec"></ui-component>
+
+	<main class="login">
+		<ui-plugin path="signin">
+			<div class="login-box">
+				<h1><img src="/icon.png" width="40" height="40" alt="" />@{CONF.name}</h1>
+
+				@{if model.firstadmin}
+				<div class="alert m" role="note">
+					<p><i class="ti ti-key" aria-hidden="true"></i>@(The first account. Sign in and change the e-mail address and the password in "My account".)</p>
+					<dl>
+						<dt>@(E-mail address)</dt><dd class="monospace">@{model.firstadmin.email}</dd>
+						<dt>@(Password)</dt><dd class="monospace">@{model.firstadmin.password}</dd>
+					</dl>
+					<button class="button-small exec" data-exec="signin/fill">@(Fill in the form)</button>
+				</div>
+				@{fi}
+
+				<ui-component name="enter" path="?">
+					<div class="m">
+						<ui-component name="input" path="?.email" config="type:email;required:1;autofocus:1;autofill:email" default="''">@(E-mail address)</ui-component>
+					</div>
+					<div class="m">
+						<ui-component name="input" path="?.password" config="type:password;required:1;autofill:password" default="''">@(Password)</ui-component>
+					</div>
+					<ui-bind path="%error" config="show;template" class="error block" role="alert">
+						<script type="text/html">
+							<i class="ti ti-exclamation-triangle" aria-hidden="true"></i>{{ value }}
+						</script>
+					</ui-bind>
+					<ui-component name="validate" path="?">
+						<button name="submit" class="button exec" data-exec="signin/submit" disabled>@(Sign in)</button>
+					</ui-component>
+				</ui-component>
+
+				@{if model.openplatform}
+				<p class="login-op"><a href="@{model.openplatform}"><i class="ti ti-cloud" aria-hidden="true"></i>@(Sign in with the OpenPlatform)</a></p>
+				@{fi}
+			</div>
+			<footer><a href="https://www.totaljs.com" target="_blank" rel="noopener">@(Made with Total.js)</a></footer>
+		</ui-plugin>
+	</main>
+
+	<script>
+
+		DEF.api = '/api/';
+
+		PLUGIN('signin', function(exports) {
+
+			exports.submit = function() {
+				exports.tapi('Account|login', exports.form, ERROR(function() {
+					location.href = location.pathname;
+				}, function(response) {
+					SET('%error', response[0].error);
+				}));
+			};
+
+			@{if model.firstadmin}
+			exports.fill = function() {
+				exports.set('@change', { email: '@{model.firstadmin.email}', password: '@{model.firstadmin.password}' });
+			};
+			@{fi}
+		});
+
+	</script>
+
+</body>
+</html>

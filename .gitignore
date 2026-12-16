@@ -1,0 +1,9 @@
+/index.js.map
+/index.js.json
+/node_modules/
+/databases/
+/tmp/
+/package-lock.json
+/index.pid
+/config-local
+/public/ui-*.min.js

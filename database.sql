@@ -1,0 +1,137 @@
+---------------------------------------
+-- SCHEMA
+---------------------------------------
+
+CREATE SCHEMA IF NOT EXISTS "{0}";
+
+---------------------------------------
+-- TABLES
+---------------------------------------
+
+CREATE TABLE "{0}"."tbl_config" (
+	"id" text NOT NULL,
+	"value" text,
+	"type" text,
+	"dtupdated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("id")
+);
+
+CREATE TABLE "{0}"."tbl_log" (
+	"id" text NOT NULL,
+	"type" text,
+	"app" text,
+	"data" text,
+	"createdby" text,
+	"action" text,
+	"instance" text,
+	"message" text,
+	"url" text,
+	"ip" text,
+	"ua" text,
+	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("id")
+);
+
+-- People: accounts of Messenger and people of the OpenPlatform who opened the app ("isop")
+CREATE TABLE "{0}"."tbl_user" (
+	"id" text NOT NULL,
+	"name" text,
+	"linker" text,
+	"email" text,
+	"password" text,
+	"salt" text,
+	"status" text,
+	"position" text,
+	"department" text,
+	"photo" text,
+	"theme" text DEFAULT 'auto',
+	"language" text,
+	"notify" text,
+	"channels" _text,
+	"isop" bool DEFAULT false,
+	"issa" bool DEFAULT false,
+	"isnotify" bool DEFAULT true,
+	"isblocked" bool DEFAULT false,
+	"isremoved" bool DEFAULT false,
+	"dtlogged" timestamp,
+	"dtnotified" timestamp,
+	"dtupdated" timestamp,
+	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("id")
+);
+
+CREATE TABLE "{0}"."tbl_channel" (
+	"id" text NOT NULL,
+	"name" text,
+	"linker" text,
+	"description" text,
+	"isremoved" bool DEFAULT false,
+	"dtupdated" timestamp,
+	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("id")
+);
+
+-- "threadid" is the id of a channel or, for direct messages, the ids of both people joined with "_" (sorted)
+CREATE TABLE "{0}"."tbl_message" (
+	"id" text NOT NULL,
+	"threadid" text,
+	"userid" text,
+	"body" text,
+	"files" jsonb,
+	"search" text,
+	"isrobot" bool DEFAULT false,
+	"ismobile" bool DEFAULT false,
+	"issecret" bool DEFAULT false,
+	"isedited" bool DEFAULT false,
+	"dtexpire" timestamp,
+	"dtupdated" timestamp,
+	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("id")
+);
+
+-- The state of a person in a thread: "targetid" is a channel or the other person of a direct conversation
+CREATE TABLE "{0}"."tbl_thread" (
+	"userid" text NOT NULL,
+	"targetid" text NOT NULL,
+	"lastid" text,
+	"unread" int4 DEFAULT 0,
+	"isrecent" bool DEFAULT false,
+	"isunsubscribed" bool DEFAULT false,
+	"dtmute" timestamp,
+	"dtupdated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("userid", "targetid")
+);
+
+CREATE TABLE "{0}"."tbl_favorite" (
+	"id" text NOT NULL,
+	"userid" text,
+	"messageid" text,
+	"authorid" text,
+	"threadid" text,
+	"body" text,
+	"files" jsonb,
+	"dtmessage" timestamp,
+	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("id")
+);
+
+CREATE TABLE "{0}"."tbl_task" (
+	"id" text NOT NULL,
+	"userid" text,
+	"body" text,
+	"isdone" bool DEFAULT false,
+	"dtdone" timestamp,
+	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("id")
+);
+
+---------------------------------------
+-- INDEXES
+---------------------------------------
+
+CREATE INDEX "tbl_message_idx_thread" ON "{0}"."tbl_message" USING btree ("threadid", "dtcreated" DESC);
+CREATE INDEX "tbl_message_idx_files" ON "{0}"."tbl_message" USING btree ("threadid") WHERE "files" IS NOT NULL;
+CREATE INDEX "tbl_message_idx_expire" ON "{0}"."tbl_message" USING btree ("dtexpire") WHERE "dtexpire" IS NOT NULL;
+CREATE INDEX "tbl_favorite_idx_user" ON "{0}"."tbl_favorite" USING btree ("userid");
+CREATE INDEX "tbl_task_idx_user" ON "{0}"."tbl_task" USING btree ("userid");
+CREATE UNIQUE INDEX "tbl_user_idx_email" ON "{0}"."tbl_user" USING btree (lower("email")) WHERE "isremoved"=false AND "isop"=false;

@@ -1,19 +1,20 @@
 {
-  "name": "Messenger",
-  "description": "Total.js Messenger is a small alternative to Slack.",
-  "version": "3.0.0",
-  "main": "release.js",
-  "dependencies": {
-    "total.js": "latest"
-  },
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [
-    "chat",
-    "messenger",
-    "slack"
-  ],
-  "author": "Peter Širka",
-  "license":"MIT"
+	"name": "Messenger",
+	"description": "Total.js Messenger is a small team chat: channels, direct messages, files, tasks and favorites.",
+	"version": "4.0.0",
+	"main": "index.js",
+	"dependencies": {
+		"total5": "0.0.21-2"
+	},
+	"scripts": {
+		"start": "node index.js 8000"
+	},
+	"keywords": [
+		"chat",
+		"messenger",
+		"slack",
+		"openplatform"
+	],
+	"author": "Peter Širka",
+	"license": "MIT"
 }

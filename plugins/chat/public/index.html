@@ -1,0 +1,651 @@
+<ui-plugin path="chat" class="chat">
+
+	<header class="chat-header">
+		<ui-bind path="common.current" config="template" class="chat-title block">
+			<script type="text/html">
+				{{ if value }}
+					{{ if value.kind === 'channel' }}
+					<h1 class="hellip"><i class="ti ti-hashtag" aria-hidden="true"></i>{{ value.item.name }}</h1>
+					<p class="hellip">{{ value.item.description }}</p>
+					{{ else }}
+					<h1 class="hellip">{{ value.item | avatar(28) }}<span>{{ value.item.name }}</span></h1>
+					<p class="hellip"><span class="presence{{ if value.item.online }} isonline{{ fi }}" aria-hidden="true"></span>{{ if value.item.online }}@(Online){{ else }}@(Offline){{ fi }}{{ if value.item.position }} · {{ value.item.position }}{{ fi }}{{ if value.item.status }} · {{ value.item.status }}{{ fi }}</p>
+					{{ fi }}
+				{{ fi }}
+			</script>
+		</ui-bind>
+		<div class="chat-tools">
+			<div class="chat-search" role="search">
+				<label for="chatsearch" class="sr">@(Find in the conversation)</label>
+				<i class="ti ti-search" aria-hidden="true"></i>
+				<input type="search" id="chatsearch" class="chatsearch" placeholder="@(Find in the conversation)" autocomplete="off" />
+			</div>
+			<button class="iconbutton exec" data-exec="chat/files" title="@(Files)"><i class="ti ti-paperclip" aria-hidden="true"></i><span class="sr">@(Files of the conversation)</span></button>
+			<ui-bind path="chat.muted" config="template" class="inline">
+				<script type="text/html">
+					<button class="iconbutton exec{{ if value }} active{{ fi }}" data-exec="chat/mute" aria-pressed="{{ if value }}true{{ else }}false{{ fi }}" title="{{ if value }}@(Muted for an hour. Press to listen again.){{ else }}@(Mute for an hour){{ fi }}"><i class="ti {{ if value }}ti-bell-slash{{ else }}ti-bell{{ fi }}" aria-hidden="true"></i><span class="sr">@(Mute for an hour)</span></button>
+				</script>
+			</ui-bind>
+			<ui-bind path="chat.channel" config="template" class="inline">
+				<script type="text/html">
+					{{ if value }}
+					<button class="iconbutton exec{{ if value.isunsubscribed }} active{{ fi }}" data-exec="chat/subscribe" aria-pressed="{{ if value.isunsubscribed }}false{{ else }}true{{ fi }}" title="{{ if value.isunsubscribed }}@(You do not follow this channel. Press to follow it.){{ else }}@(You follow this channel. Press to stop following it.){{ fi }}"><i class="ti {{ if value.isunsubscribed }}ti-eye-slash{{ else }}ti-eye{{ fi }}" aria-hidden="true"></i><span class="sr">@(Follow the channel)</span></button>
+					{{ fi }}
+				</script>
+			</ui-bind>
+			<button class="iconbutton exec" data-exec="chat/help" title="@(Help)"><i class="ti ti-question-circle" aria-hidden="true"></i><span class="sr">@(Help with the formatting)</span></button>
+		</div>
+	</header>
+
+	<ui-bind path="chat.searching" config="show" class="hidden search-banner block" role="status">
+		<i class="ti ti-search" aria-hidden="true"></i><ui-bind path="chat.searchinfo" config="text"></ui-bind>
+		<button class="link exec" data-exec="chat/clearsearch">@(Back to the conversation)</button>
+	</ui-bind>
+
+	<div class="messages" tabindex="0" role="log" aria-live="polite" aria-relevant="additions" aria-label="@(Messages)">
+		<div class="messages-more hidden"><button class="button-small exec" data-exec="chat/older">@(Older messages)</button></div>
+		<div class="messages-list"></div>
+		<div class="messages-empty hidden">
+			<i class="ti ti-comments" aria-hidden="true"></i>
+			<p>@(No messages yet. Write the first one.)</p>
+		</div>
+	</div>
+
+	<ui-bind path="chat.typing" config="template" class="typing block" aria-live="polite">
+		<script type="text/html">
+			{{ if value }}<span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span>{{ value }}{{ fi }}
+		</script>
+	</ui-bind>
+
+	<div class="composer">
+
+		<ui-bind path="chat.editing" config="show" class="hidden composer-banner block">
+			<i class="ti ti-pencil" aria-hidden="true"></i>@(Editing a message)
+			<button class="link exec" data-exec="chat/canceledit">@(Cancel)</button>
+		</ui-bind>
+
+		<ui-bind path="chat.files" config="template" class="composer-files block">
+			<script type="text/html">
+				{{ if value && value.length }}
+				<ul>
+					{{ foreach m in value }}
+					<li><i class="ti ti-file" aria-hidden="true"></i><span class="hellip">{{ m.name }}</span> <span class="gray">{{ m.size | filesize }}</span><button class="iconbutton exec" data-exec="chat/removefile" data-index="{{ $index }}" title="@(Remove)"><i class="ti ti-times" aria-hidden="true"></i><span class="sr">@(Remove) {{ m.name }}</span></button></li>
+					{{ end }}
+				</ul>
+				{{ fi }}
+			</script>
+		</ui-bind>
+
+		<ui-bind path="chat.uploading" config="show" class="hidden composer-progress block" role="status"><i class="ti ti-spinner ti-spin" aria-hidden="true"></i>@(Uploading...) <ui-bind path="chat.uploading" config="text"></ui-bind>%</ui-bind>
+
+		<div class="composer-box">
+			<ui-component name="mentioninput" path="chat.body" config="placeholder:@(Write a message. Enter sends it, Shift+Enter starts a new line.);source:chat.people;rows:1" class="composer-input">
+				<span class="sr">@(Message)</span>
+			</ui-component>
+			<div class="composer-tools">
+				<button class="iconbutton exec" data-exec="chat/emoji" title="@(Emoji)"><i class="ti ti-smile" aria-hidden="true"></i><span class="sr">@(Insert an emoji)</span></button>
+				<button class="iconbutton exec" data-exec="chat/attach" title="@(Attach files)"><i class="ti ti-paperclip" aria-hidden="true"></i><span class="sr">@(Attach files)</span></button>
+				<button class="iconbutton exec" data-exec="chat/like" title="@(Thumbs up)"><i class="ti ti-thumbs-up" aria-hidden="true"></i><span class="sr">@(Send a thumbs up)</span></button>
+				<ui-bind path="chat.secret" config="template" class="inline">
+					<script type="text/html">
+						<button class="iconbutton exec{{ if value }} active{{ fi }}" data-exec="chat/secret" aria-pressed="{{ if value }}true{{ else }}false{{ fi }}" title="@(Secret message: it disappears after 24 hours and it is not found by the search)"><i class="ti ti-incognito" aria-hidden="true"></i><span class="sr">@(Secret message)</span></button>
+					</script>
+				</ui-bind>
+				<button class="button-send exec" data-exec="chat/send" title="@(Send)"><i class="ti ti-send" aria-hidden="true"></i><span class="sr">@(Send)</span></button>
+			</div>
+		</div>
+		<ui-bind path="chat.secret" config="show" class="hidden composer-note block"><i class="ti ti-incognito" aria-hidden="true"></i>@(The next message is secret: it disappears after 24 hours.)</ui-bind>
+		<input type="file" class="hidden composer-file" multiple />
+	</div>
+
+</ui-plugin>
+
+<script>
+
+	PLUGIN('chat', function(exports) {
+
+		var model = null;
+		var list, box, more, empty;
+		var current = null;
+		var loading = false;
+		var hasmore = false;
+		var typingtimeout = {};
+		var lasttyping = 0;
+		var messages = [];
+
+		exports.make = function() {
+
+			exports.set({ body: '', files: [], people: [], secret: false, editing: null, muted: false, channel: null, typing: '', searching: false, searchinfo: '', uploading: 0 });
+			model = exports.model;
+			list = exports.element.find('.messages-list');
+			box = exports.element.find('.messages');
+			more = exports.element.find('.messages-more');
+			empty = exports.element.find('.messages-empty');
+
+			box.on('scroll', function() {
+				if (hasmore && !loading && !model.searching && box[0].scrollTop < 80)
+					exports.older();
+			});
+
+			// Enter sends the message: the mention list uses Enter itself when it is open (the event is then prevented)
+			exports.element.on('keydown', '.ui-mentioninput-input', function(e) {
+
+				if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.isDefaultPrevented()) {
+					e.preventDefault();
+					exports.send();
+					return;
+				}
+
+				if (e.key === 'ArrowUp' && !this.value && !model.editing) {
+					var mine = messages.findAll(m => m.userid === common.me.id && !m.isrobot);
+					var last = mine[mine.length - 1];
+					if (last) {
+						e.preventDefault();
+						exports.edit(last.id);
+					}
+					return;
+				}
+
+				if (e.key === 'Escape' && model.editing) {
+					exports.canceledit();
+					return;
+				}
+
+				var now = Date.now();
+				if (now - lasttyping > 3000 && e.key.length === 1) {
+					lasttyping = now;
+					FUNC.wssend({ type: 'typing' });
+				}
+			});
+
+			exports.element.on('change', '.composer-file', function() {
+				var files = this.files;
+				files.length && exports.upload(files);
+				this.value = '';
+			});
+
+			exports.element.on('keydown', '.chatsearch', function(e) {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					exports.search(this.value.trim());
+				}
+			});
+
+			exports.element.on('click', '.message-action', function() {
+				var el = $(this);
+				var id = el.closest('.message').attrd('id');
+				exports[el.attrd('action')](id, el);
+			});
+
+			exports.element.on('click', '.message-image', function() {
+				SETTER('imageviewer/show', this);
+			});
+
+			common.current && exports.changed(common.current);
+		};
+
+		// The open conversation changed
+		exports.changed = function(value) {
+			if (!value || common.page !== 'chat' || !list)
+				return;
+			var key = value.kind + value.id;
+			if (current === key) {
+				exports.refreshstate();
+				return;
+			}
+			current = key;
+			exports.open(value);
+		};
+
+		ON('messenger.current', exports.changed);
+
+		ON('messenger.nav', function() {
+			common.page === 'chat' && exports.refreshstate();
+		});
+
+		exports.open = function(conversation) {
+			messages = [];
+			hasmore = false;
+			list.empty();
+			more.aclass('hidden');
+			empty.aclass('hidden');
+			exports.element.find('.chatsearch').val('');
+			model.searching = false;
+			exports.set('searching', false);
+			exports.set('typing', '');
+			exports.set('editing', null);
+			exports.set('secret', false);
+			exports.set('files', []);
+			exports.set('body', '');
+			exports.people();
+			exports.refreshstate();
+			exports.load();
+			setTimeout(() => exports.element.find('.ui-mentioninput-input').focus(), 100);
+		};
+
+		// The people who can be mentioned
+		exports.people = function() {
+			var people = [];
+			for (var user of common.users) {
+				if (user.id !== common.me.id)
+					people.push({ id: user.id, name: user.name, avatar: user.photo && user.photo.charAt(0) === '/' ? user.photo : '' });
+			}
+			exports.set('people', people);
+		};
+
+		exports.refreshstate = function() {
+			var conversation = common.current;
+			if (!conversation)
+				return;
+			var thread = common.threads[conversation.id] || EMPTYOBJECT;
+			exports.set('muted', !!(thread.dtmute && new Date(thread.dtmute) > new Date()));
+			exports.set('channel', conversation.kind === 'channel' ? { isunsubscribed: !!thread.isunsubscribed } : null);
+		};
+
+		exports.load = function(before) {
+
+			var conversation = common.current;
+			var query = { kind: conversation.kind, id: conversation.id };
+			if (before)
+				query.before = before.toISOString();
+
+			loading = true;
+
+			exports.tapi('Messages|list ERROR', query, function(response) {
+
+				loading = false;
+
+				if (!common.current || conversation.id !== common.current.id)
+					return;
+
+				hasmore = response.more;
+				more.tclass('hidden', !hasmore);
+
+				var items = response.items;
+				for (var m of items)
+					m.dtcreated = new Date(m.dtcreated);
+
+				if (before) {
+					var height = box[0].scrollHeight;
+					messages = items.concat(messages);
+					exports.render();
+					box[0].scrollTop = box[0].scrollHeight - height;
+				} else {
+					messages = items;
+					exports.render();
+					exports.scrolldown();
+				}
+			});
+		};
+
+		exports.older = function() {
+			messages.length && exports.load(messages[0].dtcreated);
+		};
+
+		exports.search = function(q) {
+
+			if (!q) {
+				exports.clearsearch();
+				return;
+			}
+
+			var conversation = common.current;
+			exports.tapi('Messages|list ERROR', { kind: conversation.kind, id: conversation.id, q: q }, function(response) {
+				for (var m of response.items)
+					m.dtcreated = new Date(m.dtcreated);
+				model.searching = true;
+				exports.set('searching', true);
+				exports.set('searchinfo', Thelpers.pluralize(response.items.length, '@(# messages found,# message found,# messages found,# messages found)'));
+				more.aclass('hidden');
+				messages = response.items;
+				exports.render();
+				exports.scrolldown();
+			});
+		};
+
+		exports.clearsearch = function() {
+			exports.element.find('.chatsearch').val('');
+			model.searching = false;
+			exports.set('searching', false);
+			exports.load();
+		};
+
+		exports.scrolldown = function() {
+			box[0].scrollTop = box[0].scrollHeight;
+		};
+
+		exports.isbottom = function() {
+			var el = box[0];
+			return el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+		};
+
+		// ==================================
+		// Rendering
+		// ==================================
+
+		var rendermessage = function(m, prev) {
+
+			var user = FUNC.user(m.userid) || { id: m.userid, name: '@(Removed person)' };
+			var grouped = prev && prev.userid === m.userid && (m.dtcreated - prev.dtcreated) < 300000 && prev.dtcreated.format('yyyyMMdd') === m.dtcreated.format('yyyyMMdd');
+			var mine = common.me && m.userid === common.me.id;
+			var builder = [];
+
+			builder.push('<article class="message{0}{1}{2}" data-id="{3}" aria-label="{4}">'.format(grouped ? ' grouped' : '', mine ? ' mine' : '', m.issecret ? ' secret' : '', m.id, (user.name + ', ' + m.dtcreated.format('HH:mm')).encode()));
+			builder.push('<div class="message-avatar">{0}</div>'.format(grouped ? '' : FUNC.avatar(user, 36)));
+			builder.push('<div class="message-content">');
+
+			if (!grouped)
+				builder.push('<div class="message-head"><b class="message-author">{0}</b>{1}<time datetime="{2}" title="{3}">{4}</time></div>'.format(user.name.encode(), m.isrobot ? ' <span class="tag">@(bot)</span>' : '', m.dtcreated.toISOString(), m.dtcreated.format('dd.MM.yyyy HH:mm'), m.dtcreated.format('HH:mm')));
+
+			builder.push('<div class="message-body markdown">{0}</div>'.format(m.body ? FUNC.markdown(m.body) : ''));
+
+			if (m.files && m.files.length) {
+				builder.push('<ul class="message-files">');
+				for (var file of m.files) {
+					if (FUNC.isimage(file))
+						builder.push('<li><img src="{0}" class="message-image" alt="{1}" loading="lazy" data-src="{0}" /></li>'.format(file.url.encode(), file.name.encode()));
+					else
+						builder.push('<li><a href="{0}" class="message-file" download="{1}"><i class="ti ti-file" aria-hidden="true"></i><span>{1}</span> <span class="gray">{2}</span></a></li>'.format(file.url.encode(), file.name.encode(), FUNC.filesize(file.size)));
+				}
+				builder.push('</ul>');
+			}
+
+			var info = [];
+			if (m.isedited)
+				info.push('@(edited)');
+			if (m.issecret)
+				info.push('<i class="ti ti-incognito" aria-hidden="true"></i> @(secret, disappears after 24 hours)');
+			if (m.ismobile)
+				info.push('<i class="ti ti-mobile" aria-hidden="true"></i><span class="sr">@(from a phone)</span>');
+			if (info.length)
+				builder.push('<div class="message-info">{0}</div>'.format(info.join(' · ')));
+
+			builder.push('</div>');
+			builder.push('<div class="message-actions">');
+			builder.push('<button class="iconbutton message-action" data-action="favorite" title="@(Add to favorites)"><i class="ti ti-heart" aria-hidden="true"></i><span class="sr">@(Add to favorites)</span></button>');
+			builder.push('<button class="iconbutton message-action" data-action="copy" title="@(Copy the text)"><i class="ti ti-copy" aria-hidden="true"></i><span class="sr">@(Copy the text)</span></button>');
+			if (mine && !m.isrobot)
+				builder.push('<button class="iconbutton message-action" data-action="edit" title="@(Edit)"><i class="ti ti-pencil" aria-hidden="true"></i><span class="sr">@(Edit)</span></button>');
+			else
+				builder.push('<button class="iconbutton message-action" data-action="unread" title="@(Mark as unread)"><i class="ti ti-envelope" aria-hidden="true"></i><span class="sr">@(Mark as unread)</span></button>');
+			builder.push('</div>');
+			builder.push('</article>');
+
+			return builder.join('');
+		};
+
+		var renderday = function(m, prev) {
+			if (!prev || prev.dtcreated.format('yyyyMMdd') !== m.dtcreated.format('yyyyMMdd'))
+				return '<div class="day" role="separator"><span>{0}</span></div>'.format(FUNC.day(m.dtcreated).encode());
+			return '';
+		};
+
+		exports.render = function() {
+			var builder = [];
+			var prev = null;
+			for (var m of messages) {
+				builder.push(renderday(m, prev));
+				builder.push(rendermessage(m, prev));
+				prev = m;
+			}
+			list.html(builder.join(''));
+			empty.tclass('hidden', messages.length > 0);
+			FUNC.markdownredraw && FUNC.markdownredraw(list);
+		};
+
+		exports.append = function(m) {
+			var prev = messages[messages.length - 1];
+			var bottom = exports.isbottom();
+
+			// A message that arrives later than a newer one: the list is drawn again in order
+			if (prev && prev.dtcreated > m.dtcreated) {
+				messages.push(m);
+				messages.sort((a, b) => a.dtcreated - b.dtcreated);
+				exports.render();
+				bottom && exports.scrolldown();
+				return;
+			}
+
+			messages.push(m);
+			list.append(renderday(m, prev) + rendermessage(m, prev));
+			empty.aclass('hidden');
+			FUNC.markdownredraw && FUNC.markdownredraw(list.find('.message').last());
+			if (bottom || m.userid === common.me.id)
+				exports.scrolldown();
+		};
+
+		ON('messenger.message', function(message, edited) {
+
+			var conversation = common.current;
+			if (!conversation || common.page !== 'chat' || model.searching)
+				return;
+
+			var threadid = conversation.kind === 'channel' ? conversation.id : (common.me.id < conversation.id ? (common.me.id + '_' + conversation.id) : (conversation.id + '_' + common.me.id));
+			if (message.threadid !== threadid)
+				return;
+
+			if (edited) {
+				var item = messages.findItem('id', message.id);
+				if (item) {
+					item.body = message.body;
+					item.isedited = true;
+					var index = messages.indexOf(item);
+					var el = list.find('.message[data-id="{0}"]'.format(item.id));
+					el.replaceWith(rendermessage(item, messages[index - 1]));
+				}
+				return;
+			}
+
+			// The person stopped typing
+			var user = FUNC.user(message.userid);
+			user && exports.typingstop(user.id);
+			exports.append(message);
+		});
+
+		ON('messenger.typing', function(msg) {
+			var conversation = common.current;
+			if (!conversation || conversation.kind !== msg.kind || conversation.id !== msg.targetid)
+				return;
+			clearTimeout(typingtimeout[msg.userid]);
+			typingtimeout[msg.userid] = setTimeout(exports.typingstop, 5000, msg.userid);
+			exports.typingtext();
+		});
+
+		exports.typingstop = function(userid) {
+			if (typingtimeout[userid]) {
+				clearTimeout(typingtimeout[userid]);
+				delete typingtimeout[userid];
+				exports.typingtext();
+			}
+		};
+
+		exports.typingtext = function() {
+			var names = Object.keys(typingtimeout).map(id => (FUNC.user(id) || EMPTYOBJECT).name).filter(n => n);
+			var text = '';
+			if (names.length) {
+				var joined = names.join(', ');
+				try {
+					joined = new Intl.ListFormat(DEF.language || undefined, { type: 'conjunction' }).format(names);
+				} catch (e) {}
+				text = (names.length === 1 ? '@({0} is typing)' : '@({0} are typing)').format('<b>' + joined.encode() + '</b>');
+			}
+			exports.set('typing', text);
+		};
+
+		ON('messenger.online', function() {
+			common.current && common.current.kind === 'user' && UPD('common.current');
+		});
+
+		// ==================================
+		// Sending
+		// ==================================
+
+		exports.send = function() {
+
+			var body = (model.body || '').trim();
+			var files = model.files || [];
+
+			if (!body && !files.length)
+				return;
+
+			if (model.uploading) {
+				SETTER('notify/warning', '@(Wait until the files are uploaded.)');
+				return;
+			}
+
+			var conversation = common.current;
+			var msg = { type: 'send', kind: conversation.kind, targetid: conversation.id, body: body, files: files, secret: model.secret };
+
+			if (model.editing)
+				msg.id = model.editing;
+
+			FUNC.wssend(msg);
+
+			exports.set('body', '');
+			exports.set('files', []);
+			exports.set('editing', null);
+			exports.set('secret', false);
+			lasttyping = 0;
+
+			if (model.searching)
+				exports.clearsearch();
+		};
+
+		exports.like = function() {
+			var conversation = common.current;
+			FUNC.wssend({ type: 'send', kind: conversation.kind, targetid: conversation.id, body: '👍' });
+		};
+
+		exports.secret = function() {
+			exports.set('secret', !model.secret);
+		};
+
+		exports.emoji = function(el) {
+			var opt = {};
+			opt.element = el;
+			opt.align = 'right';
+			opt.callback = function(emoji) {
+				var input = exports.element.find('.ui-mentioninput-input')[0];
+				var value = model.body || '';
+				var start = input ? input.selectionStart : value.length;
+				var end = input ? input.selectionEnd : value.length;
+				exports.set('body', value.substring(0, start) + emoji + value.substring(end));
+				if (input) {
+					input.focus();
+					var pos = start + emoji.length;
+					setTimeout(() => input.setSelectionRange(pos, pos), 10);
+				}
+			};
+			SETTER('emojipicker/show', opt);
+		};
+
+		exports.attach = function() {
+			exports.element.find('.composer-file').click();
+		};
+
+		exports.upload = function(files) {
+
+			var data = new FormData();
+			for (var i = 0; i < files.length; i++)
+				data.append('file' + i, files[i]);
+
+			exports.set('uploading', 1);
+
+			UPLOAD('POST /api/upload/[openplatform]', data, function(response, err) {
+				exports.set('uploading', 0);
+				if (err || !(response instanceof Array)) {
+					SETTER('notify/warning', '@(The files could not be uploaded.)');
+					return;
+				}
+				exports.set('files', (model.files || []).concat(response));
+				exports.element.find('.ui-mentioninput-input').focus();
+			}, function(percentage) {
+				exports.set('uploading', Math.max(1, percentage));
+			});
+		};
+
+		exports.removefile = function(el) {
+			var files = (model.files || []).slice(0);
+			files.splice(+el.attrd('index'), 1);
+			exports.set('files', files);
+		};
+
+		ON('messenger.dropfiles', function(files) {
+			files && files.length && exports.upload(files);
+		});
+
+		ON('messenger.clipboard', function(base64) {
+			exports.set('uploading', 1);
+			AJAX('POST /api/upload/base64/[openplatform]', { file: base64 }, function(response, err) {
+				exports.set('uploading', 0);
+				if (err || !response || !response.url) {
+					SETTER('notify/warning', '@(The image could not be uploaded.)');
+					return;
+				}
+				exports.set('files', (model.files || []).concat([response]));
+			});
+		});
+
+		// ==================================
+		// Actions of a message
+		// ==================================
+
+		exports.edit = function(id) {
+			var item = messages.findItem('id', id);
+			if (!item)
+				return;
+			exports.set('editing', id);
+			exports.set('body', item.body || '');
+			var input = exports.element.find('.ui-mentioninput-input');
+			input.focus();
+		};
+
+		exports.canceledit = function() {
+			exports.set('editing', null);
+			exports.set('body', '');
+		};
+
+		exports.favorite = function(id) {
+			exports.tapi('Favorites|create ERROR', { messageid: id }, function() {
+				SETTER('notify/success', '@(Added to favorites.)');
+			});
+		};
+
+		exports.copy = function(id) {
+			var item = messages.findItem('id', id);
+			item && SETTER('clipboard/copy', FUNC.mentionstext(item.body));
+			SETTER('notify/success', '@(Copied.)');
+		};
+
+		exports.unread = function() {
+			var conversation = common.current;
+			FUNC.wssend({ type: 'unread', kind: conversation.kind, targetid: conversation.id });
+			REDIRECT('/');
+		};
+
+		// ==================================
+		// The conversation
+		// ==================================
+
+		exports.mute = function() {
+			var conversation = common.current;
+			FUNC.wssend({ type: 'mute', kind: conversation.kind, targetid: conversation.id });
+		};
+
+		exports.subscribe = function() {
+			var conversation = common.current;
+			var thread = common.threads[conversation.id] || EMPTYOBJECT;
+			exports.tapi('Account|unsubscribe ERROR', { id: conversation.id, value: !thread.isunsubscribed });
+		};
+
+		exports.files = function() {
+			SET('common.form', 'formfiles');
+		};
+
+		exports.help = function() {
+			SET('common.form', 'formhelp');
+		};
+
+	});
+
+</script>

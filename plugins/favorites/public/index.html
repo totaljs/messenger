@@ -1,0 +1,65 @@
+<ui-plugin path="favorites" class="pagebox">
+
+	<header class="page-header">
+		<h1><i class="ti ti-heart" aria-hidden="true"></i>@(Favorites)</h1>
+		<p>@(Messages you keep. They stay here when the message changes or disappears.)</p>
+	</header>
+
+	<div class="page-body">
+		<div class="favorites"></div>
+	</div>
+
+</ui-plugin>
+
+<script>
+
+	PLUGIN('favorites', function(exports) {
+
+		exports.reload = function() {
+			exports.tapi('Favorites|list ERROR', function(response) {
+
+				var builder = [];
+
+				for (var m of response) {
+
+					var user = FUNC.user(m.authorid) || { id: m.authorid, name: '@(Removed person)' };
+					var where = '';
+					var index = m.threadid.indexOf('_');
+
+					if (index === -1) {
+						var channel = common.channels.findItem('id', m.threadid);
+						if (channel)
+							where = '<a href="/channels/{0}/" class="jR">#{1}</a>'.format(channel.linker, channel.name.encode());
+					} else {
+						var ids = m.threadid.split('_');
+						var other = FUNC.user(ids[0] === common.me.id ? ids[1] : ids[0]);
+						if (other)
+							where = '<a href="/users/{0}/" class="jR">{1}</a>'.format(other.linker, other.name.encode());
+					}
+
+					var date = new Date(m.dtmessage);
+					var files = '';
+
+					if (m.files && m.files.length) {
+						files = '<ul class="message-files">' + m.files.map(function(file) {
+							return '<li><a href="{0}" class="message-file" target="_blank" rel="noopener"><i class="ti ti-file" aria-hidden="true"></i><span>{1}</span></a></li>'.format(file.url.encode(), file.name.encode());
+						}).join('') + '</ul>';
+					}
+
+					builder.push('<article class="favorite"><div class="message-avatar">{0}</div><div class="message-content"><div class="message-head"><b>{1}</b>{2}<time datetime="{3}">{4}</time></div><div class="message-body markdown">{5}</div>{6}</div><button class="iconbutton exec" data-exec="favorites/remove" data-id="{7}" title="@(Remove from favorites)"><i class="ti ti-times" aria-hidden="true"></i><span class="sr">@(Remove from favorites)</span></button></article>'.format(FUNC.avatar(user, 36), user.name.encode(), where ? ' <span class="gray">@(in)</span> ' + where : '', date.toISOString(), date.format('dd.MM.yyyy HH:mm'), FUNC.markdown(m.body), files, m.id));
+				}
+
+				if (!builder.length)
+					builder.push('<div class="emptybox"><i class="ti ti-heart" aria-hidden="true"></i><p>@(No favorites yet. Use the heart of a message to keep it here.)</p></div>');
+
+				exports.element.find('.favorites').html(builder.join(''));
+			});
+		};
+
+		exports.remove = function(el) {
+			exports.tapi('Favorites|remove ERROR', { id: el.attrd('id') }, exports.reload);
+		};
+
+	});
+
+</script>

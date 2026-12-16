@@ -1,0 +1,123 @@
+<ui-plugin path="account" class="pagebox">
+
+	<header class="page-header">
+		<h1><i class="ti ti-user" aria-hidden="true"></i>@(My account)</h1>
+	</header>
+
+	<div class="page-body narrow">
+
+		<ui-bind path="?.firstadmin" config="show" class="hidden block alert">
+			<i class="ti ti-key" aria-hidden="true"></i>@(This is the account created on the first start. Change its e-mail address and password now.)
+		</ui-bind>
+
+		<div class="card">
+			<div class="photo">
+				<ui-bind path="?" config="template" class="block">
+					<script type="text/html">
+						{{ if value }}{{ value | avatar(72) }}{{ fi }}
+					</script>
+				</ui-bind>
+				<div>
+					<button class="button-small exec" data-exec="account/photo"><i class="ti ti-image" aria-hidden="true"></i>@(Change the photo)</button>
+					<ui-bind path="?.photo" config="show" class="hidden"><button class="link exec" data-exec="account/removephoto">@(Remove the photo)</button></ui-bind>
+					<input type="file" class="hidden photofile" accept="image/png,image/jpeg,image/gif,image/webp" />
+				</div>
+			</div>
+
+			<ui-bind path="?.isop" config="show" class="hidden block help">
+				<i class="ti ti-info-circle" aria-hidden="true"></i>@(Your name, e-mail address and password are managed in the OpenPlatform.)
+			</ui-bind>
+
+			<ui-bind path="?.isop" config="disabled" class="block">
+				<div class="m">
+					<ui-component name="input" path="?.name" config="required:1;maxlength:50">@(Name)</ui-component>
+				</div>
+				<div class="m">
+					<ui-component name="input" path="?.email" config="type:email;required:1;maxlength:120">@(E-mail address)</ui-component>
+				</div>
+			</ui-bind>
+
+			<div class="m">
+				<ui-component name="input" path="?.status" config="maxlength:100;placeholder:@(For example: On holiday until Monday)">@(Status)</ui-component>
+			</div>
+
+			<ui-bind path="?.isop" config="hide" class="block">
+				<div class="m">
+					<ui-component name="input" path="?.password" config="type:password;maxlength:100;placeholder:@(Leave it empty to keep the current one)">@(New password)</ui-component>
+					<div class="help">@(At least 8 characters.)</div>
+				</div>
+				<div class="m">
+					<ui-component name="input" path="?.language" config="dirsource:|@(Language of the browser),en|English,es|Español;dirsearch:0">@(Language)</ui-component>
+				</div>
+			</ui-bind>
+
+			<div class="m">
+				<ui-component name="input" path="?.theme" config="type:radiobutton;dirsource:auto|@(Like the system),light|@(Light),dark|@(Dark)">@(Appearance)</ui-component>
+			</div>
+
+			<div class="m">
+				<ui-component name="input" path="?.isnotify" config="type:checkbox">@(Send me an e-mail every morning when I have unread messages)</ui-component>
+			</div>
+
+			<ui-component name="validate" path="?">
+				<button name="submit" class="button exec" data-exec="account/submit" disabled><i class="ti ti-check-circle" aria-hidden="true"></i>@(Save)</button>
+			</ui-component>
+		</div>
+	</div>
+
+</ui-plugin>
+
+<script>
+
+	PLUGIN('account', function(exports) {
+
+		exports.reload = function() {
+			exports.tapi('Account|read ERROR', function(response) {
+				exports.set('@reset', response);
+			});
+		};
+
+		exports.make = function() {
+			exports.element.on('change', '.photofile', function() {
+				var file = this.files[0];
+				this.value = '';
+				if (!file)
+					return;
+				var data = new FormData();
+				data.append('file', file);
+				UPLOAD('POST /api/photo/[openplatform]', data, function(response, err) {
+					if (err || typeof(response) !== 'object' || !response.value) {
+						SETTER('notify/warning', '@(Choose an image of at most 2 MB.)');
+						return;
+					}
+					exports.set('photo @change', response.value);
+					exports.upd('');
+				});
+			});
+		};
+
+		exports.photo = function() {
+			exports.element.find('.photofile').click();
+		};
+
+		exports.removephoto = function() {
+			exports.set('photo @change', '');
+			exports.upd('');
+		};
+
+		exports.submit = function() {
+			var model = exports.form;
+			var data = { name: model.name, email: model.email, status: model.status, password: model.password, photo: model.photo, theme: model.theme, language: model.language, isnotify: model.isnotify };
+			exports.tapi('Account|save ERROR', data, function() {
+				SETTER('notify/success', '@(Saved.)');
+				exports.set('password', '');
+				exports.set('firstadmin', false);
+				// The language of the interface changes after a reload
+				if (model.language !== (DEF.language || '') && !model.isop)
+					setTimeout(() => location.reload(), 600);
+			});
+		};
+
+	});
+
+</script>
