@@ -1,0 +1,148 @@
+<ui-plugin path="users" class="pagebox">
+
+	<header class="page-header">
+		<h1><i class="ti ti-users" aria-hidden="true"></i>@(People)</h1>
+		<div class="page-header-tools">
+			<button class="button exec" data-exec="users/create"><i class="ti ti-plus" aria-hidden="true"></i>@(Add a person)</button>
+		</div>
+	</header>
+
+	<div class="page-body">
+		<ui-bind path="?.items" config="template" class="block datatable-wrap">
+			<script type="text/html">
+				<table class="datatable">
+					<thead>
+						<tr><th scope="col">@(Name)</th><th scope="col" class="xs-hide">@(E-mail address)</th><th scope="col" class="xs-hide">@(Position)</th><th scope="col" class="xs-hide">@(Department)</th><th scope="col">@(State)</th><th scope="col"><span class="sr">@(Actions)</span></th></tr>
+					</thead>
+					<tbody>
+						{{ foreach m in value }}
+						<tr>
+							<td><span class="cell-user">{{ m | avatar(28) }}<span><b>{{ m.name }}</b><small class="xs-show">{{ m.email }}</small></span></span></td>
+							<td class="xs-hide">{{ m.email }}</td>
+							<td class="xs-hide">{{ m.position }}</td>
+							<td class="xs-hide">{{ m.department }}</td>
+							<td>
+								{{ if m.isblocked }}<span class="tag tag-red"><i class="ti ti-ban" aria-hidden="true"></i>@(Blocked)</span>{{ fi }}
+								{{ if m.issa }}<span class="tag"><i class="ti ti-shield-check" aria-hidden="true"></i>@(Administrator)</span>{{ fi }}
+								{{ if m.isop }}<span class="tag"><i class="ti ti-cloud" aria-hidden="true"></i>OpenPlatform</span>{{ fi }}
+								{{ if m.online }}<span class="tag tag-green"><i class="ti ti-circle" aria-hidden="true"></i>@(Online)</span>{{ fi }}
+							</td>
+							<td class="right nowrap">
+								<button class="iconbutton exec" data-exec="users/edit" data-id="{{ m.id }}" title="@(Edit)"><i class="ti ti-pencil" aria-hidden="true"></i><span class="sr">@(Edit) {{ m.name }}</span></button>
+								<button class="iconbutton exec" data-exec="users/remove" data-id="{{ m.id }}" title="@(Remove)"><i class="ti ti-trash" aria-hidden="true"></i><span class="sr">@(Remove) {{ m.name }}</span></button>
+							</td>
+						</tr>
+						{{ end }}
+					</tbody>
+				</table>
+			</script>
+		</ui-bind>
+	</div>
+
+</ui-plugin>
+
+<ui-component name="miniform" path="common.form" config="if:formuser;icon:ti ti-user;reload:formuser/reload;submit:formuser/submit;closeesc:1;width:640" class="hidden" plugin="formuser">
+	<div class="padding">
+		<ui-bind path="?.isop" config="show" class="hidden block help m">
+			<i class="ti ti-info-circle" aria-hidden="true"></i>@(This person comes from the OpenPlatform: the name, the e-mail address and the password are managed there.)
+		</ui-bind>
+		<ui-bind path="?.isop" config="disabled" class="block">
+			<div class="grid-2">
+				<div class="m"><ui-component name="input" path="?.name" config="required:1;maxlength:50">@(Name)</ui-component></div>
+				<div class="m"><ui-component name="input" path="?.email" config="type:email;required:1;maxlength:120">@(E-mail address)</ui-component></div>
+			</div>
+		</ui-bind>
+		<ui-bind path="?.isop" config="hide" class="block m">
+			<ui-component name="input" path="?.password" config="type:password;maxlength:100">@(Password)</ui-component>
+			<div class="help">@(At least 8 characters. When editing, leave it empty to keep the current one.)</div>
+		</ui-bind>
+		<div class="grid-2">
+			<div class="m"><ui-component name="input" path="?.position" config="maxlength:50">@(Position)</ui-component></div>
+			<div class="m"><ui-component name="input" path="?.department" config="maxlength:50">@(Department)</ui-component></div>
+		</div>
+		<div class="m"><ui-component name="input" path="?.status" config="maxlength:100">@(Status)</ui-component></div>
+
+		<fieldset class="m channelslist">
+			<legend>@(Channels)</legend>
+			<div class="help">@(Mark nothing to give access to every channel, the new ones too.)</div>
+			<div class="channelchecks"></div>
+		</fieldset>
+
+		<div class="m"><ui-component name="input" path="?.issa" config="type:checkbox">@(Administrator: manages people, channels and settings)</ui-component></div>
+		<div class="m"><ui-component name="input" path="?.isnotify" config="type:checkbox">@(E-mail with unread messages every morning)</ui-component></div>
+		<div class="m"><ui-component name="input" path="?.isblocked" config="type:checkbox">@(Blocked: the person cannot sign in)</ui-component></div>
+	</div>
+	<nav>
+		<ui-component name="validate" path="?">
+			<button name="submit" disabled><i class="ti ti-check-circle" aria-hidden="true"></i>@(Save)</button>
+			<button name="cancel">@(Cancel)</button>
+		</ui-component>
+	</nav>
+</ui-component>
+
+<script>
+
+	PLUGIN('users', function(exports) {
+
+		exports.reload = function() {
+			exports.tapi('Users|list ERROR', function(response) {
+				exports.set('items', response);
+			});
+		};
+
+		ON('messenger.directory', function() {
+			common.page === 'users' && exports.reload();
+		});
+
+		exports.create = function() {
+			SET('formuser @reset', { name: '', email: '', password: '', position: '', department: '', status: '', channels: [], issa: false, isnotify: true, isblocked: false });
+			SET('common.form', 'formuser');
+		};
+
+		exports.edit = function(el) {
+			exports.tapi('Users|read ERROR', { id: el.attrd('id') }, function(response) {
+				SET('formuser @reset', response);
+				SET('common.form', 'formuser');
+			});
+		};
+
+		exports.remove = function(el) {
+			var id = el.attrd('id');
+			SETTER('approve/show', '@(Remove this person? The messages stay.)', '"ti ti-trash" @(Remove)', function() {
+				exports.tapi('Users|remove ERROR', { id: id }, function() {
+					SETTER('notify/success', '@(Removed.)');
+					exports.reload();
+				});
+			});
+		};
+
+	});
+
+	PLUGIN('formuser', function(exports) {
+
+		exports.reload = function(com) {
+			var model = exports.model;
+			com.reconfigure({ title: model.id ? '@(Edit the person)' : '@(Add a person)' });
+			var selected = model.channels || [];
+			var builder = common.channels.map(function(m) {
+				return '<label><input type="checkbox" class="channelcheck" value="{0}"{1} /> #{2}</label>'.format(m.id, selected.includes(m.id) ? ' checked' : '', m.name.encode());
+			});
+			exports.element.find('.channelchecks').html(builder.join(''));
+		};
+
+		exports.submit = function(hide) {
+			var model = CLONE(exports.form);
+			model.channels = [];
+			exports.element.find('.channelcheck:checked').each(function() {
+				model.channels.push(this.value);
+			});
+			exports.tapi('Users|save ERROR', model, function() {
+				SETTER('notify/success', '@(Saved.)');
+				hide();
+				PLUGINS.users && PLUGINS.users.reload();
+			});
+		};
+
+	});
+
+</script>

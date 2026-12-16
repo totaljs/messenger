@@ -1,0 +1,253 @@
+<ui-component name="miniform" path="common.form" config="if:formfiles;icon:ti ti-paperclip;title:@(Files of the conversation);reload:formfiles/reload;closeesc:1;closeoutside:1;width:640" class="hidden" plugin="formfiles">
+	<div class="padding">
+		<ui-bind path="?" config="template" class="block">
+			<script type="text/html">
+				{{ if value && value.loaded }}
+				<div class="gallery-tabs" role="tablist" aria-label="@(Files of the conversation)">
+					<button role="tab" class="exec{{ if value.tab === 'images' }} selected{{ fi }}" data-exec="formfiles/tab" data-tab="images" aria-selected="{{ if value.tab === 'images' }}true{{ else }}false{{ fi }}"><i class="ti ti-image" aria-hidden="true"></i>@(Images) <span class="gallery-count">{{ value.images.length }}</span></button>
+					<button role="tab" class="exec{{ if value.tab === 'files' }} selected{{ fi }}" data-exec="formfiles/tab" data-tab="files" aria-selected="{{ if value.tab === 'files' }}true{{ else }}false{{ fi }}"><i class="ti ti-file" aria-hidden="true"></i>@(Documents) <span class="gallery-count">{{ value.files.length }}</span></button>
+				</div>
+				<div role="tabpanel" class="gallery-panel">
+				{{ if value.tab === 'images' }}
+					{{ if value.images.length }}
+					<div class="gallery-grid img-container">
+						{{ foreach m in value.images }}
+						<button class="gallery-image exec" data-exec="formfiles/view" title="{{ m.name }} · {{ m.author }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}"><img class="img-viewer" src="{{ m.url }}" alt="{{ m.name }}" loading="lazy" /></button>
+						{{ end }}
+					</div>
+					{{ else }}
+					<p class="emptytext">@(Nobody has sent an image here yet.)</p>
+					{{ fi }}
+				{{ else }}
+					{{ if value.files.length }}
+					<ul class="fileslist">
+						{{ foreach m in value.files }}
+						<li>
+							<i class="ti {{ m.icon }} fileslist-icon" aria-hidden="true"></i>
+							<div class="fileslist-info">
+								<a href="{{ m.url }}" download="{{ m.name }}" class="hellip">{{ m.name }}</a>
+								<span class="gray">{{ m.author }} · {{ m.size | filesize }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span>
+							</div>
+							<button class="link exec" data-exec="formfiles/go" data-id="{{ if m.parentid }}{{ m.parentid }}{{ else }}{{ m.messageid }}{{ fi }}" data-answer="{{ if m.parentid }}{{ m.messageid }}{{ fi }}">@(Go to the message)</button>
+						</li>
+						{{ end }}
+					</ul>
+					{{ else }}
+					<p class="emptytext">@(Nobody has sent a document here yet.)</p>
+					{{ fi }}
+				{{ fi }}
+				</div>
+				{{ else }}
+				<p class="emptytext">@(Loading...)</p>
+				{{ fi }}
+			</script>
+		</ui-bind>
+	</div>
+	<nav>
+		<button name="cancel">@(Close)</button>
+	</nav>
+</ui-component>
+
+<ui-component name="miniform" path="common.form" config="if:formpins;icon:ti ti-pin;title:@(Pinned messages);closeesc:1;closeoutside:1;width:560" class="hidden" plugin="formpins">
+	<div class="padding">
+		<ui-bind path="chat.pins" config="template" class="block">
+			<script type="text/html">
+				{{ if value && value.length }}
+				<ul class="pinslist">
+					{{ foreach m in value }}
+					<li>
+						<div class="pinslist-head"><b>{{ m.name }}</b><span class="gray">{{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span></div>
+						<p>{{ m.text }}</p>
+						<div class="pinslist-tools">
+							{{ if m.by }}<span class="gray"><i class="ti ti-pin" aria-hidden="true"></i>@(Pinned by) {{ m.by }}</span>{{ fi }}
+							<button class="link exec" data-exec="formpins/go" data-id="{{ m.id }}">@(Go to the message)</button>
+							<button class="link exec" data-exec="formpins/unpin" data-id="{{ m.id }}">@(Unpin)</button>
+						</div>
+					</li>
+					{{ end }}
+				</ul>
+				{{ else }}
+				<p class="emptytext">@(Nothing is pinned here. Pin a message from its menu.)</p>
+				{{ fi }}
+			</script>
+		</ui-bind>
+	</div>
+	<nav>
+		<button name="cancel">@(Close)</button>
+	</nav>
+</ui-component>
+
+<ui-component name="miniform" path="common.form" config="if:formsearch;icon:ti ti-search;title:@(Find in the messages);closeesc:1;closeoutside:1;width:620" class="hidden" plugin="formsearch">
+	<div class="padding">
+		<div class="findall-input">
+			<label for="findallq" class="sr">@(Find in the messages)</label>
+			<i class="ti ti-search" aria-hidden="true"></i>
+			<input type="search" id="findallq" class="findallq" placeholder="@(Words of the message)" autocomplete="off" />
+		</div>
+		<ui-bind path="?" config="template" class="block" aria-live="polite">
+			<script type="text/html">
+				{{ if value && value.loading }}
+				<p class="emptytext">@(Searching...)</p>
+				{{ else if value && value.items && value.items.length }}
+				<p class="findall-count">{{ if value.items.length === 50 }}@(The newest 50 messages){{ else }}{{ value.items.length }} @(messages){{ fi }}</p>
+				<ul class="findall-list">
+					{{ foreach m in value.items }}
+					<li>
+						<button class="exec" data-exec="formsearch/open" data-index="{{ $index }}">
+							<span class="findall-head"><b>{{ if m.conversation.kind === 'channel' }}#{{ fi }}{{ m.conversation.name }}</b><span class="gray">{{ m.author }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span></span>
+							<span class="findall-text">{{ m.html | raw }}</span>
+						</button>
+					</li>
+					{{ end }}
+				</ul>
+				{{ else if value && value.done }}
+				<p class="emptytext">@(No message has these words.)</p>
+				{{ fi }}
+			</script>
+		</ui-bind>
+	</div>
+	<nav>
+		<button name="cancel">@(Close)</button>
+	</nav>
+</ui-component>
+
+<ui-component name="miniform" path="common.form" config="if:formhelp;icon:ti ti-question-circle;title:@(Formatting of messages);closeesc:1;closeoutside:1;width:560" class="hidden">
+	<div class="padding help-markdown">
+		<p>@(Messages are written in Markdown:)</p>
+		<table>
+			<tr><td><code>*@(bold)*</code></td><td><b>@(bold)</b></td></tr>
+			<tr><td><code>_@(italic)_</code></td><td><i>@(italic)</i></td></tr>
+			<tr><td><code>~@(crossed out)~</code></td><td><del>@(crossed out)</del></td></tr>
+			<tr><td><code>`@(code)`</code></td><td><code>@(code)</code></td></tr>
+			<tr><td><code>[@(link)](https://www.totaljs.com)</code></td><td><a href="javascript:void(0)">@(link)</a></td></tr>
+			<tr><td><code>- @(item)</code></td><td>@(a list)</td></tr>
+			<tr><td><code>&gt; @(quote)</code></td><td>@(a quote)</td></tr>
+			<tr><td><code>```</code> @(lines) <code>```</code></td><td>@(a block of code)</td></tr>
+		</table>
+		<p>@(Type <b>@</b> to mention a person. Press <b>Enter</b> to send, <b>Shift+Enter</b> for a new line and <b>Arrow up</b> to edit your last message.)</p>
+		<p>@(Paste an image or drop files on the page to attach them.)</p>
+	</div>
+	<nav>
+		<button name="cancel">@(Close)</button>
+	</nav>
+</ui-component>
+
+<script>
+
+	PLUGIN('formsearch', function(exports) {
+
+		var input;
+
+		exports.make = function() {
+			input = exports.element.find('.findallq');
+			input.on('keydown', function(e) {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					exports.set('q', this.value.trim());
+					exports.search();
+				}
+			});
+		};
+
+		// The words found are marked in the text (it is escaped first)
+		var mark = function(text, words) {
+			var html = Thelpers.encode(text);
+			for (var word of words) {
+				var safe = Thelpers.encode(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+				html = html.replace(new RegExp('(' + safe + ')', 'gi'), '<mark>$1</mark>');
+			}
+			return html;
+		};
+
+		exports.search = function() {
+			var q = (exports.model.q || '').trim();
+			input && input.val(q);
+			if (q.length < 2) {
+				exports.set({ q: q, items: [], loading: false, done: false });
+				return;
+			}
+			exports.set({ q: q, items: [], loading: true, done: false });
+			exports.tapi('Messages|search ERROR', { q: q }, function(response) {
+				var words = q.split(/\s+/).filter(w => w.length > 1);
+				for (var m of response) {
+					var user = FUNC.user(m.userid) || EMPTYOBJECT;
+					m.author = user.name || '@(Removed person)';
+					m.dtcreated = new Date(m.dtcreated);
+					m.html = mark(FUNC.shorten(FUNC.plaintext(m.body), 240) || (m.files && m.files.length ? m.files.map(f => f.name).join(', ') : ''), words);
+				}
+				exports.set({ q: q, items: response, loading: false, done: true });
+				setTimeout(() => input && input.focus(), 50);
+			});
+		};
+
+		exports.open = function(el) {
+			var item = exports.model.items[+el.attrd('index')];
+			if (!item)
+				return;
+			SET('common.form', '');
+			FUNC.openmessage(item.conversation, item.parentid || item.id, item.parentid ? item.id : null);
+		};
+
+	});
+
+	PLUGIN('formpins', function(exports) {
+
+		exports.go = function(el) {
+			SET('common.form', '');
+			EXEC('chat/gotomessage', el.attrd('id'));
+		};
+
+		exports.unpin = function(el) {
+			FUNC.wssend({ type: 'pin', messageid: el.attrd('id') });
+		};
+
+	});
+
+	PLUGIN('formfiles', function(exports) {
+
+		var ICONS = { pdf: 'ti-file-pdf', doc: 'ti-file-word', docx: 'ti-file-word', odt: 'ti-file-word', xls: 'ti-file-excel', xlsx: 'ti-file-excel', ods: 'ti-file-excel', csv: 'ti-file-excel', ppt: 'ti-file-powerpoint', pptx: 'ti-file-powerpoint', odp: 'ti-file-powerpoint', js: 'ti-file-code', json: 'ti-file-code', html: 'ti-file-code', css: 'ti-file-code', sql: 'ti-file-code' };
+
+		exports.reload = function() {
+			var conversation = common.current;
+			exports.set({ loaded: false, tab: 'images', images: [], files: [] });
+			conversation && exports.tapi('Messages|files ERROR', { kind: conversation.kind, id: conversation.id }, function(response) {
+				var images = [];
+				var files = [];
+				for (var m of response) {
+					var user = FUNC.user(m.userid);
+					m.author = user ? user.name : '@(Removed person)';
+					m.dtcreated = new Date(m.dtcreated);
+					if (FUNC.isimage(m))
+						images.push(m);
+					else {
+						m.icon = ICONS[(m.name || '').split('.').pop().toLowerCase()] || 'ti-file';
+						files.push(m);
+					}
+				}
+				// The documents first when there are no images
+				exports.set({ loaded: true, tab: images.length || !files.length ? 'images' : 'files', images: images, files: files });
+			});
+		};
+
+		exports.tab = function(el) {
+			exports.set('tab', el.attrd('tab'));
+			setTimeout(() => exports.element.find('.gallery-tabs .selected').focus(), 10);
+		};
+
+		// The viewer of images does not open on small screens: the image opens in a new tab there
+		exports.view = function(el) {
+			var img = el.find('img');
+			if (WIDTH() === 'xs')
+				W.open(img.attr('src'), '_blank', 'noopener');
+			else
+				SETTER('imageviewer/show', img);
+		};
+
+		exports.go = function(el) {
+			SET('common.form', '');
+			EXEC('chat/gotomessage', el.attrd('id'), el.attrd('answer') || null);
+		};
+
+	});
+
+</script>

@@ -1,18 +1,20 @@
-name                      : Messenger
-version                   : 3.0.0
-author                    : Peter Širka
-url                       : https://messenger.totaljs.com
+name                : Messenger
+app                 : messenger
+icon                : ti ti-comments
+color               : #4285F4
+version             : 1
 
-cookie                    : __user
+$api                : /api/
+$insecure           : false
 
-// Custom SMTP settings
-mail-smtp                 : YOUR.SMTPSERVER.COM
-// mail-smtp-options         : {"user":"","password":"","timeout":2000}
+// PostgreSQL: the tables are created in the schema below on the first start
+database            : postgresql://user:password@localhost:5432/messenger
+schema              : messenger
 
-// Gmail SMTP settings
-// mail-smtp                 : smtp.gmail.com
-// mail-smtp-options         : {"port":465,"secure":true,"user":"ENTER_YOUR_EMAIL","password":"ENTER_YOUR_PASSWORD","rejectUnauthorized":true}
+// The public address of the app (the e-mails and the OpenPlatform link to it)
+// url                 : https://messenger.yourdomain.com
 
-// Office365 SMTP settings
-// mail-smtp                 : smtp.office365.com
-// mail-smtp-options         : {"port":587,"secure":false,"user":"ENTER_YOUR_EMAIL","password":"ENTER_YOUR_PASSWORD","tls":{"ciphers":"SSLv3"}}
+// Users with notifications receive an e-mail with their unread messages every morning
+// mail_smtp           : smtp.yourdomain.com
+// mail_smtp_options   : {"port":465,"secure":true,"user":"","password":""}
+// mail_from           : messenger@yourdomain.com

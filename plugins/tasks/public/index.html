@@ -1,0 +1,87 @@
+<ui-plugin path="tasks" class="pagebox">
+
+	<header class="page-header">
+		<h1><i class="ti ti-check-circle" aria-hidden="true"></i>@(My tasks)</h1>
+		<p>@(A private list: nobody else sees it.)</p>
+	</header>
+
+	<div class="page-body">
+		<div class="taskform">
+			<label for="taskbody" class="sr">@(New task)</label>
+			<input type="text" id="taskbody" class="taskinput" maxlength="500" placeholder="@(Write a task and press Enter)" autocomplete="off" />
+			<button class="button exec" data-exec="tasks/create"><i class="ti ti-plus" aria-hidden="true"></i>@(Add)</button>
+		</div>
+
+		<ui-bind path="?.items" config="template" class="block">
+			<script type="text/html">
+				{{ if value && value.length }}
+				<ul class="tasks">
+					{{ foreach m in value }}
+					<li class="task{{ if m.isdone }} done{{ fi }}">
+						<label>
+							<input type="checkbox" class="taskcheck" data-id="{{ m.id }}"{{ if m.isdone }} checked{{ fi }} />
+							<span class="task-body">{{ m.body }}</span>
+						</label>
+						<time class="gray" datetime="{{ m.dtcreated | format('yyyy-MM-ddTHH:mm') }}">{{ m.dtcreated | format('dd.MM.yyyy') }}</time>
+						<button class="iconbutton exec" data-exec="tasks/remove" data-id="{{ m.id }}" title="@(Remove)"><i class="ti ti-trash" aria-hidden="true"></i><span class="sr">@(Remove the task) {{ m.body }}</span></button>
+					</li>
+					{{ end }}
+				</ul>
+				<p class="gray small">@(Finished tasks disappear after 7 days.)</p>
+				{{ else }}
+				<div class="emptybox">
+					<i class="ti ti-check-circle" aria-hidden="true"></i>
+					<p>@(You have no tasks. Add the first one above.)</p>
+				</div>
+				{{ fi }}
+			</script>
+		</ui-bind>
+	</div>
+
+</ui-plugin>
+
+<script>
+
+	PLUGIN('tasks', function(exports) {
+
+		exports.reload = function() {
+			exports.tapi('Tasks|list ERROR', function(response) {
+				for (var m of response)
+					m.dtcreated = new Date(m.dtcreated);
+				response.sort((a, b) => (a.isdone ? 1 : 0) - (b.isdone ? 1 : 0));
+				exports.set('items', response);
+			});
+		};
+
+		exports.make = function() {
+
+			exports.element.on('keydown', '.taskinput', function(e) {
+				if (e.key === 'Enter') {
+					e.preventDefault();
+					exports.create();
+				}
+			});
+
+			exports.element.on('change', '.taskcheck', function() {
+				exports.tapi('Tasks|done ERROR', { id: $(this).attrd('id'), isdone: this.checked }, exports.reload);
+			});
+		};
+
+		exports.create = function() {
+			var input = exports.element.find('.taskinput');
+			var body = input.val().trim();
+			if (!body)
+				return;
+			exports.tapi('Tasks|create ERROR', { body: body }, function() {
+				input.val('').focus();
+				exports.reload();
+			});
+		};
+
+		exports.remove = function(el) {
+			exports.tapi('Tasks|remove ERROR', { id: el.attrd('id') }, exports.reload);
+		};
+
+	});
+
+</script>

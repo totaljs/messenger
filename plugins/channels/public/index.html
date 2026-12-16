@@ -1,0 +1,51 @@
+<ui-plugin path="channels" class="pagebox">
+
+	<header class="page-header">
+		<h1><i class="ti ti-hashtag" aria-hidden="true"></i>@(Channels)</h1>
+		<div class="page-header-tools">
+			<button class="button exec" data-exec="FUNC.channelform"><i class="ti ti-plus" aria-hidden="true"></i>@(Create a channel)</button>
+		</div>
+	</header>
+
+	<div class="page-body">
+		<ui-bind path="common.channels" config="template" class="block datatable-wrap">
+			<script type="text/html">
+				<table class="datatable">
+					<thead>
+						<tr><th scope="col">@(Name)</th><th scope="col">@(Description)</th><th scope="col"><span class="sr">@(Actions)</span></th></tr>
+					</thead>
+					<tbody>
+						{{ foreach m in value }}
+						<tr>
+							<td><a href="/channels/{{ m.linker }}/" class="jR b">#{{ m.name }}</a></td>
+							<td>{{ m.description }}</td>
+							<td class="right nowrap">
+								<button class="iconbutton exec" data-exec="FUNC.channelform" data-id="{{ m.id }}" title="@(Edit)"><i class="ti ti-pencil" aria-hidden="true"></i><span class="sr">@(Edit) #{{ m.name }}</span></button>
+								<button class="iconbutton exec" data-exec="channels/remove" data-id="{{ m.id }}" title="@(Remove)"><i class="ti ti-trash" aria-hidden="true"></i><span class="sr">@(Remove) #{{ m.name }}</span></button>
+							</td>
+						</tr>
+						{{ end }}
+					</tbody>
+				</table>
+			</script>
+		</ui-bind>
+	</div>
+
+</ui-plugin>
+
+<script>
+
+	PLUGIN('channels', function(exports) {
+
+		exports.remove = function(el) {
+			var id = el.attrd('id');
+			SETTER('approve/show', '@(Remove this channel? Nobody will see it or its messages anymore.)', '"ti ti-trash" @(Remove)', function() {
+				exports.tapi('Channels|remove ERROR', { id: id }, function() {
+					SETTER('notify/success', '@(Removed.)');
+				});
+			});
+		};
+
+	});
+
+</script>

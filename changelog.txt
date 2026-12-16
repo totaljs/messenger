@@ -1,3 +1,15 @@
+======= 4.0.0
+
+- rewritten for Total.js 5
+- PostgreSQL instead of the NoSQL and JSON files
+- own accounts and the OpenPlatform at the same time
+- jComponent v20 with the components of componentator.com
+- new design: light and dark theme, mobile, keyboard and screen readers
+- English and Spanish
+- mentions with suggestions, emoji picker, pasted and dropped files
+- signed download links, attachments for files that are not images
+- removed the Flow component and GraphicsMagick
+
 ======= 3.0.0
 
 - added secret messages

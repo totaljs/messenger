@@ -1,0 +1,46 @@
+<ui-component name="miniform" path="common.form" config="if:formchannel;icon:ti ti-hashtag;reload:formchannel/reload;submit:formchannel/submit;closeesc:1;width:480" class="hidden" plugin="formchannel">
+	<div class="padding">
+		<div class="m"><ui-component name="input" path="?.name" config="required:1;maxlength:40;placeholder:@(For example: marketing)">@(Name)</ui-component></div>
+		<div class="m"><ui-component name="input" path="?.description" config="maxlength:200">@(Description)</ui-component></div>
+		<div class="help">@(Every person sees the new channel, except people who have access only to some channels.)</div>
+	</div>
+	<nav>
+		<ui-component name="validate" path="?">
+			<button name="submit" disabled><i class="ti ti-check-circle" aria-hidden="true"></i>@(Save)</button>
+			<button name="cancel">@(Cancel)</button>
+		</ui-component>
+	</nav>
+</ui-component>
+
+<script>
+
+	// Opens the form of a channel: a new one, or the one in "data-id" of the button
+	FUNC.channelform = function(el) {
+		var id = el && el.attrd ? el.attrd('id') : '';
+		var channel = id ? common.channels.findItem('id', id) : null;
+		SET('formchannel @reset', channel ? { id: channel.id, name: channel.name, description: channel.description } : { name: '', description: '' });
+		SET('common.form', 'formchannel');
+	};
+
+	PLUGIN('formchannel', function(exports) {
+
+		exports.reload = function(com) {
+			com.reconfigure({ title: exports.model.id ? '@(Edit the channel)' : '@(Create a channel)' });
+		};
+
+		exports.submit = function(hide) {
+			var model = exports.form;
+			var isnew = !model.id;
+			exports.tapi('Channels|save ERROR', model, function(response) {
+				SETTER('notify/success', '@(Saved.)');
+				hide();
+				// The new channel is opened as soon as the server sends the new list
+				isnew && response && WAIT(() => common.channels.findItem('id', response.value), function() {
+					REDIRECT('/channels/' + common.channels.findItem('id', response.value).linker + '/');
+				}, null, 5000);
+			});
+		};
+
+	});
+
+</script>

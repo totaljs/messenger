@@ -1,0 +1,233 @@
+@{layout('')}
+@{title(CONF.name)}
+
+<!DOCTYPE html>
+<html lang="@{language || 'en'}">
+<head>
+	<meta charset="utf-8" />
+	<meta name="format-detection" content="telephone=no" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<meta name="robots" content="noindex,nofollow" />
+	<meta name="apple-mobile-web-app-capable" content="yes" />
+	<meta name="apple-mobile-web-app-title" content="@{CONF.name}" />
+	<meta name="theme-color" content="#4285F4" />
+	<link rel="manifest" href="/manifest.json" />
+	<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+	<link href="@{'%cdn'}/spa.min@20.css" rel="stylesheet" />
+	<script src="@{'%cdn'}/spa.min@20.js"></script>
+	<script src="@{REPO.ui}"></script>
+	@{import('meta', 'head', 'default.css', 'default.js', 'favicon.ico')}
+	<style>
+		:root { --color: @{CONF.color}; }
+	</style>
+</head>
+<body class="invisible">
+
+	<a href="#main" class="skip">@(Skip to the conversation)</a>
+
+	<ui-component name="exec"></ui-component>
+	<ui-component name="errorhandler"></ui-component>
+	<ui-component name="locale" config="requests:1;language:@{language}"></ui-component>
+	<!-- Shown from the start: the app hides it when its data has come (or after 10 seconds, the status says why) -->
+	<ui-component name="loading"></ui-component>
+	<ui-component name="markdown" config="highlight:1"></ui-component>
+	<ui-component name="imageviewer" config="unknown:@(Unknown image)"></ui-component>
+	<ui-component name="websocket" config="url:/api/socket/[openplatform];reconnect:3000"></ui-component>
+	<ui-component name="sounds" path="common.volume"></ui-component>
+	<ui-component name="LAZY nativenotifications" config="icon:/icon.png"></ui-component>
+	<ui-component name="faviconunread" path="common.unread" config="bg:#D92D20"></ui-component>
+	<ui-component name="useravatar" path="common.avatarseed" config="size:64;color:random" class="avatar-factory hidden" aria-hidden="true"></ui-component>
+	<ui-component name="LAZY emojipicker" config="search:@(Find an emoji);empty:@(No emoji found.);tone:@(Skin tone);categories:@(Recent,Smileys and people,Animals and nature,Food and drink,Activities,Travel and places,Objects,Symbols,Flags);language:@{language}"></ui-component>
+	<ui-component name="LAZY message" config="button:@(OK)"></ui-component>
+	<ui-component name="LAZY approve" config="cancel:@(Cancel)"></ui-component>
+	<ui-component name="LAZY notify" config="position:bottom right"></ui-component>
+	<ui-component name="LAZY menu" config="style:2"></ui-component>
+	<ui-component name="LAZY prompt" config="cancel:@(Cancel);submit:@(OK)"></ui-component>
+	<ui-component name="LAZY directory" config="placeholder:@(Search)"></ui-component>
+	<ui-component name="LAZY clipboard"></ui-component>
+
+	<div class="app">
+
+		<aside class="sidebar" aria-label="@(Conversations)">
+
+			<div class="me">
+				<ui-bind path="common.me" config="template" class="block">
+					<script type="text/html">
+						{{ if value }}
+						<a href="/account/" class="jR me-link" title="@(My account)">
+							{{ value | avatar }}
+							<span class="me-text">
+								<span class="me-name hellip">{{ value.name }}</span>
+								<span class="me-status hellip">{{ if value.statusemoji }}<span aria-hidden="true">{{ value.statusemoji }}</span> {{ fi }}{{ if value.status }}{{ value.status }}{{ else if !value.statusemoji }}@(Set a status){{ fi }}</span>
+							</span>
+						</a>
+						{{ fi }}
+					</script>
+				</ui-bind>
+				<div class="me-controls">
+					<ui-bind path="common.volume" config="template" class="block">
+						<script type="text/html">
+							<button class="iconbutton exec" data-exec="FUNC.togglesounds" aria-pressed="{{ if value }}true{{ else }}false{{ fi }}" title="{{ if value }}@(Sounds are on){{ else }}@(Sounds are off){{ fi }}"><i class="ti {{ if value }}ti-volume{{ else }}ti-mute{{ fi }}" aria-hidden="true"></i><span class="sr">@(Sounds)</span></button>
+						</script>
+					</ui-bind>
+					<ui-bind path="common.notifications" config="template" class="block">
+						<script type="text/html">
+							<button class="iconbutton exec" data-exec="FUNC.togglenotifications" aria-pressed="{{ if value }}true{{ else }}false{{ fi }}" title="{{ if value }}@(Notifications are on){{ else }}@(Notifications are off){{ fi }}"><i class="ti {{ if value }}ti-bell{{ else }}ti-bell-slash{{ fi }}" aria-hidden="true"></i><span class="sr">@(Notifications of the browser)</span></button>
+						</script>
+					</ui-bind>
+				</div>
+			</div>
+
+			<ui-bind path="common.online" config="show:value===false" class="hidden offline" role="status"><i class="ti ti-wifi" aria-hidden="true"></i>@(Connecting...)</ui-bind>
+
+			<!-- The label holds the field of SearchInput: it is its accessible name -->
+			<label class="sidebar-search block">
+				<span class="sr">@(Find a channel or a person)</span>
+				<ui-component name="searchinput" path="common.sidebarq" config="placeholder:@(Find a channel or a person)" class="sidebarsearch"></ui-component>
+			</label>
+
+			<ui-bind path="common.sidebarq" config="template" class="block">
+				<script type="text/html">
+					{{ if value && value.length > 1 }}
+					<button class="sidebar-findall exec" data-exec="FUNC.findall"><i class="ti ti-search" aria-hidden="true"></i><span class="hellip">@(Find in the messages:) <b>{{ value }}</b></span></button>
+					{{ fi }}
+				</script>
+			</ui-bind>
+
+			<nav class="sidebar-scroll" aria-label="@(Channels and direct messages)">
+				<!-- Search hides the conversations that do not match the search of the side bar -->
+				<ui-component name="search" path="common.sidebarq" config="selector:.thread;attribute:data-search" class="block">
+				<ui-bind path="common.nav" config="template" class="block">
+					<script type="text/html">
+						<div class="section">
+							<h2 class="section-title">@(Channels)</h2>
+							{{ if value.admin }}<button class="iconbutton section-add exec" data-exec="FUNC.channelform" title="@(Create a channel)"><i class="ti ti-plus" aria-hidden="true"></i><span class="sr">@(Create a channel)</span></button>{{ fi }}
+						</div>
+						<ul class="threads">
+							{{ foreach m in value.channels }}
+							<li class="thread{{ if m.active }} selected{{ fi }}{{ if m.unread }} hasunread{{ fi }}{{ if m.isunsubscribed }} unsubscribed{{ fi }}" data-search="{{ m.search }}">
+								<a href="/channels/{{ m.linker }}/" class="jR"{{ if m.active }} aria-current="page"{{ fi }}>
+									<i class="ti ti-hashtag thread-icon" aria-hidden="true"></i>
+									<span class="thread-name hellip">{{ m.name }}</span>
+									{{ if m.draft }}<i class="ti ti-pencil thread-draft" title="@(Draft)" aria-hidden="true"></i><span class="sr">@(draft)</span>{{ fi }}
+									{{ if m.muted }}<i class="ti ti-bell-slash thread-muted" title="@(Muted)" aria-hidden="true"></i><span class="sr">@(muted)</span>{{ fi }}
+									{{ if m.unread }}<span class="badge" aria-hidden="true">{{ m.unread }}</span><span class="sr">{{ m.unread }} @(unread)</span>{{ fi }}
+								</a>
+							</li>
+							{{ end }}
+						</ul>
+						<div class="section">
+							<h2 class="section-title">@(Direct messages)</h2>
+							<button class="iconbutton section-add exec" data-exec="FUNC.newconversation" title="@(New conversation)"><i class="ti ti-plus" aria-hidden="true"></i><span class="sr">@(New conversation)</span></button>
+						</div>
+						<ul class="threads">
+							{{ foreach m in value.users }}
+							<li class="thread{{ if m.active }} selected{{ fi }}{{ if m.unread }} hasunread{{ fi }}" data-search="{{ m.search }}">
+								<a href="/users/{{ m.linker }}/" class="jR"{{ if m.active }} aria-current="page"{{ fi }}>
+									<span class="presence{{ if m.online }} isonline{{ fi }}{{ if m.dnd }} isdnd{{ fi }}" title="{{ if m.dnd }}@(Do not disturb){{ else if m.online }}@(Online){{ else }}@(Offline){{ fi }}" aria-hidden="true"></span>
+									<span class="sr">{{ if m.online }}@(Online){{ else }}@(Offline){{ fi }}{{ if m.dnd }}, @(do not disturb){{ fi }}</span>
+									<span class="thread-name hellip">{{ m.name }}{{ if m.me }} <span class="gray">(@(you))</span>{{ fi }}</span>
+									{{ if m.statusemoji }}<span class="thread-emoji" title="{{ m.status }}" aria-hidden="true">{{ m.statusemoji }}</span>{{ fi }}
+									{{ if m.draft }}<i class="ti ti-pencil thread-draft" title="@(Draft)" aria-hidden="true"></i><span class="sr">@(draft)</span>{{ fi }}
+									{{ if m.muted }}<i class="ti ti-bell-slash thread-muted" title="@(Muted)" aria-hidden="true"></i><span class="sr">@(muted)</span>{{ fi }}
+									{{ if m.unread }}<span class="badge" aria-hidden="true">{{ m.unread }}</span><span class="sr">{{ m.unread }} @(unread)</span>{{ fi }}
+								</a>
+								{{ if !m.me }}<button class="thread-hide exec" data-exec="FUNC.hideconversation" data-id="{{ m.id }}" title="@(Hide the conversation)"><i class="ti ti-times" aria-hidden="true"></i><span class="sr">@(Hide the conversation with) {{ m.name }}</span></button>{{ fi }}
+							</li>
+							{{ end }}
+						</ul>
+					</script>
+				</ui-bind>
+				</ui-component>
+			</nav>
+
+			<ui-bind path="common.me" config="template" class="block">
+				<script type="text/html">
+					{{ if value }}
+					<button class="sidebar-dnd exec{{ if value.dnd }} active{{ fi }}" data-exec="FUNC.dndmenu" aria-haspopup="menu">
+						<i class="ti {{ if value.dnd }}ti-minus-circle{{ else }}ti-bell{{ fi }}" aria-hidden="true"></i>
+						<span class="hellip">{{ if value.dnd }}@(Do not disturb){{ if value.dnduntil }} · @(until) {{ value.dnduntil | dndtime }}{{ fi }}{{ else }}@(Notifications on){{ fi }}</span>
+					</button>
+					{{ fi }}
+				</script>
+			</ui-bind>
+
+			<nav class="sidebar-menu" aria-label="@(Menu)">
+				<ui-bind path="common.menu" config="template" class="block">
+					<script type="text/html">
+						<ul>
+							{{ foreach m in value }}
+							<li><a href="{{ m.url }}" class="jR{{ if m.active }} selected{{ fi }}"{{ if m.active }} aria-current="page"{{ fi }}><i class="{{ m.icon }}" aria-hidden="true"></i><span class="menu-name">{{ m.name }}</span>{{ if m.badge }}<span class="badge" aria-hidden="true">{{ m.badge }}</span><span class="sr">, {{ m.badge }} @(new answers)</span>{{ fi }}</a></li>
+							{{ end }}
+							<li><button class="exec" data-exec="FUNC.logout"><i class="ti ti-power-off" aria-hidden="true"></i>@(Sign out)</button></li>
+						</ul>
+					</script>
+				</ui-bind>
+			</nav>
+		</aside>
+
+		<main class="content" id="main" tabindex="-1">
+			<button class="iconbutton menubutton exec" data-exec="FUNC.togglemenu" aria-label="@(Show the conversations)"><i class="ti ti-bars" aria-hidden="true"></i></button>
+			<ui-component name="page" path="common.page" config="if:tasks;url:/_tasks/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+			<ui-component name="page" path="common.page" config="if:threads;url:/_threads/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+			<ui-component name="page" path="common.page" config="if:favorites;url:/_favorites/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+			<ui-component name="page" path="common.page" config="if:chat;url:/_chat/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+			<ui-component name="page" path="common.page" config="if:account;url:/_account/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+			<ui-component name="page" path="common.page" config="if:users;url:/_users/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+			<ui-component name="page" path="common.page" config="if:channels;url:/_channels/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+			<ui-component name="page" path="common.page" config="if:settings;url:/_settings/index.html;reload:FUNC.reloadpage;loading:0" class="hidden page"></ui-component>
+		</main>
+	</div>
+
+	<ui-import config="url:/components/chatthread.html"></ui-import>
+	<ui-import config="url:/_chat/forms.html"></ui-import>
+	<ui-import config="url:/_channels/form.html"></ui-import>
+
+	@{json(model, 'metadata')}
+
+	@{if user.iframe}
+	<script src="@{user.iframe}"></script>
+	@{fi}
+
+	<script>
+
+		// Texts for the scripts in public/js/default.js
+		DEF.language = '@{language}';
+		DEF.cdn = 'https://cdn.componentator.com';
+
+		var TEXTS = {};
+		// Buttons of the catalogue components with only an icon: they get a name for screen readers
+		TEXTS.iconbuttons = { close: '@(Close)', cancel: '@(Close)', prev: '@(Previous image)', next: '@(Next image)' };
+		TEXTS.today = '@(Today)';
+		TEXTS.yesterday = '@(Yesterday)';
+		TEXTS.newmessage = '@(New message from {0})';
+		TEXTS.newmessagein = '@(New message in #{0})';
+		TEXTS.file = '@(File)';
+		TEXTS.error = '@(The message could not be sent.)';
+		TEXTS.notificationsblocked = '@(The browser blocks the notifications of this page. Allow them in the settings of the site.)';
+		TEXTS.hide = '@(Hide the conversation?)';
+		TEXTS.find = '@(Find a person)';
+		TEXTS.saved = '@(Saved.)';
+		TEXTS.copied = '@(Copied.)';
+		TEXTS.tomorrow = '@(tomorrow)';
+		TEXTS.dnd30 = '@(Pause for 30 minutes)';
+		TEXTS.dnd60 = '@(Pause for 1 hour)';
+		TEXTS.dnd120 = '@(Pause for 2 hours)';
+		TEXTS.dndtomorrow = '@(Until tomorrow at 8:00)';
+		TEXTS.dndmonday = '@(Until Monday at 8:00)';
+		TEXTS.dndoff = '@(Turn the pause off)';
+		TEXTS.dndschedule = '@(Every day at the same hours...)';
+		TEXTS.menu = {
+			tasks: { name: '@(My tasks)', icon: 'ti ti-check-circle', url: '/' },
+			threads: { name: '@(Threads)', icon: 'ti ti-comments', url: '/threads/' },
+			favorites: { name: '@(Favorites)', icon: 'ti ti-heart', url: '/favorites/' },
+			users: { name: '@(People)', icon: 'ti ti-users', url: '/admin/people/' },
+			channels: { name: '@(Channels)', icon: 'ti ti-hashtag', url: '/admin/channels/' },
+			settings: { name: '@(Settings)', icon: 'ti ti-cog', url: '/admin/settings/' },
+			account: { name: '@(My account)', icon: 'ti ti-user', url: '/account/' }
+		};
+
+	</script>
+
+</body>
+</html>
