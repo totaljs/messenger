@@ -93,6 +93,9 @@ CREATE TABLE "{0}"."tbl_message" (
 	"ispinned" bool DEFAULT false,
 	"pinnedby" text,
 	"dtpinned" timestamp,
+	"parentid" text,
+	"replies" int4 DEFAULT 0,
+	"dtreplied" timestamp,
 	"dtexpire" timestamp,
 	"dtupdated" timestamp,
 	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
@@ -163,6 +166,7 @@ CREATE TABLE "{0}"."tbl_task" (
 
 CREATE INDEX "tbl_message_idx_thread" ON "{0}"."tbl_message" USING btree ("threadid", "dtcreated" DESC);
 CREATE INDEX "tbl_message_idx_files" ON "{0}"."tbl_message" USING btree ("threadid") WHERE "files" IS NOT NULL;
+CREATE INDEX "tbl_message_idx_parent" ON "{0}"."tbl_message" USING btree ("parentid") WHERE "parentid" IS NOT NULL;
 CREATE INDEX "tbl_message_idx_expire" ON "{0}"."tbl_message" USING btree ("dtexpire") WHERE "dtexpire" IS NOT NULL;
 CREATE INDEX "tbl_favorite_idx_user" ON "{0}"."tbl_favorite" USING btree ("userid");
 CREATE INDEX "tbl_task_idx_user" ON "{0}"."tbl_task" USING btree ("userid");

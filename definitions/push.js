@@ -113,7 +113,7 @@ function send(subscription, data, urgency) {
 
 // The people of a conversation who are not in Messenger now get a notification: a direct message always,
 // a message of a channel when it mentions them. Nothing for muted, not followed or "do not disturb".
-FUNC.push = async function(user, conversation, message, recipients) {
+FUNC.push = async function(user, conversation, message, recipients, followers) {
 
 	var targets = [];
 
@@ -131,7 +131,8 @@ FUNC.push = async function(user, conversation, message, recipients) {
 		if (thread.isunsubscribed || FUNC.ismuted(thread))
 			continue;
 
-		if (conversation.kind === 'channel' && (message.body || '').indexOf('](' + userid + ')') === -1)
+		// The followers of a thread are already chosen
+		if (!followers && conversation.kind === 'channel' && (message.body || '').indexOf('](' + userid + ')') === -1)
 			continue;
 
 		targets.push(target);

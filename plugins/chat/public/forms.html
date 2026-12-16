@@ -28,7 +28,7 @@
 								<a href="{{ m.url }}" download="{{ m.name }}" class="hellip">{{ m.name }}</a>
 								<span class="gray">{{ m.author }} · {{ m.size | filesize }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span>
 							</div>
-							<button class="link exec" data-exec="formfiles/go" data-id="{{ m.messageid }}">@(Go to the message)</button>
+							<button class="link exec" data-exec="formfiles/go" data-id="{{ if m.parentid }}{{ m.parentid }}{{ else }}{{ m.messageid }}{{ fi }}" data-answer="{{ if m.parentid }}{{ m.messageid }}{{ fi }}">@(Go to the message)</button>
 						</li>
 						{{ end }}
 					</ul>
@@ -185,7 +185,7 @@
 			if (!item)
 				return;
 			SET('common.form', '');
-			FUNC.openmessage(item.conversation, item.id);
+			FUNC.openmessage(item.conversation, item.parentid || item.id, item.parentid ? item.id : null);
 		};
 
 	});
@@ -245,7 +245,7 @@
 
 		exports.go = function(el) {
 			SET('common.form', '');
-			EXEC('chat/gotomessage', el.attrd('id'));
+			EXEC('chat/gotomessage', el.attrd('id'), el.attrd('answer') || null);
 		};
 
 	});

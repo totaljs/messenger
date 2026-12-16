@@ -239,6 +239,10 @@ ON('message', function(msg) {
 			EMIT('messenger.pin', msg);
 			break;
 
+		case 'replies':
+			EMIT('messenger.replies', msg);
+			break;
+
 		case 'typing':
 			EMIT('messenger.typing', msg);
 			break;
@@ -374,13 +378,15 @@ FUNC.findall = function() {
 };
 
 // Opens a conversation at one of its messages
-FUNC.openmessage = function(conversation, id) {
+// "answer" is an answer of the thread of the message "id"
+FUNC.openmessage = function(conversation, id, answer) {
 	var current = common.current;
 	if (current && common.page === 'chat' && current.kind === conversation.kind && current.id === conversation.id) {
-		EXEC('chat/gotomessage', id);
+		EXEC('chat/gotomessage', id, answer);
 		return;
 	}
 	common.pendinggoto = id;
+	common.pendinganswer = answer || null;
 	REDIRECT('/' + (conversation.kind === 'channel' ? 'channels' : 'users') + '/' + conversation.linker + '/');
 };
 
@@ -393,10 +399,14 @@ FUNC.incoming = function(message, edited) {
 	if (edited || !common.me || message.userid === common.me.id)
 		return;
 
+	// An answer of a thread is only for the people who follow the thread
+	if (message.parentid && (!message.followers || message.followers.indexOf(common.me.id) === -1))
+		return;
+
 	var kind = message.threadid.indexOf('_') === -1 ? 'channel' : 'user';
 	var targetid = kind === 'channel' ? message.threadid : message.userid;
 	var thread = common.threads[targetid] || EMPTYOBJECT;
-	var reading = common.current && common.current.kind === kind && common.current.id === targetid && !document.hidden;
+	var reading = common.current && common.current.kind === kind && common.current.id === targetid && !document.hidden && (!message.parentid || common.openthread === message.parentid);
 
 	// Do not disturb: the message is counted, but nothing sounds or pops up
 	if (reading || thread.isunsubscribed || (thread.dtmute && new Date(thread.dtmute) > new Date()) || common.me.dnd)

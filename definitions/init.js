@@ -40,6 +40,10 @@ var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "pinnedby" text;' +
 	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "dtpinned" timestamp;' +
 	'CREATE INDEX IF NOT EXISTS "tbl_message_idx_pinned" ON "{0}"."tbl_message" ("threadid") WHERE "ispinned"=true;' +
+	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "parentid" text;' +
+	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replies" int4 DEFAULT 0;' +
+	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "dtreplied" timestamp;' +
+	'CREATE INDEX IF NOT EXISTS "tbl_message_idx_parent" ON "{0}"."tbl_message" ("parentid") WHERE "parentid" IS NOT NULL;' +
 	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_reaction" ("messageid" text NOT NULL, "userid" text NOT NULL, "emoji" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("messageid", "userid", "emoji"));';
 
 var USER_FIELDS = 'id,name,linker,email,password,salt,status,statusemoji,dndfrom,dndto,dnduntil,timezone,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
@@ -520,12 +524,21 @@ FUNC.send = async function(user, opt) {
 
 	var message;
 	var reply = null;
+	var parent = null;
 	var search = (body + ' ' + (files ? files.map(n => n.name).join(' ') : '')).toSearch();
 
 	// A reply: the message it answers must be in the same conversation
 	if (!opt.id && opt.reply && typeof(opt.reply) === 'string') {
 		reply = await DATA.read('tbl_message').schema(CONF.schema).fields('id,userid,body,files').id(opt.reply).where('threadid', conversation.threadid).promise();
 		reply = reply ? FUNC.replyinfo(reply) : null;
+	}
+
+	// An answer in the thread of a message of the same conversation (a thread has no threads, nothing secret)
+	if (!opt.id && opt.parentid && typeof(opt.parentid) === 'string') {
+		parent = await DATA.read('tbl_message').schema(CONF.schema).fields('id,userid,parentid,issecret').id(opt.parentid).where('threadid', conversation.threadid).promise();
+		if (!parent || parent.parentid || parent.issecret)
+			throw 404;
+		opt.secret = false;
 	}
 
 	if (opt.id) {
@@ -554,6 +567,7 @@ FUNC.send = async function(user, opt) {
 		message.ismobile = !!opt.mobile;
 		message.issecret = !!opt.secret;
 		message.replyid = reply ? reply.id : null;
+		message.parentid = parent ? parent.id : null;
 		message.dtexpire = opt.secret ? NOW.add('1 day') : null;
 		message.dtcreated = new Date(); // the exact time keeps the order of fast messages
 
@@ -568,13 +582,37 @@ FUNC.send = async function(user, opt) {
 		message.reply = reply;
 
 	var recipients = FUNC.recipients(user, conversation);
+	var followers = null;
+
+	// The people who follow a thread: the author of the message, who answered and who is mentioned
+	if (parent || message.parentid) {
+		var parentid = parent ? parent.id : message.parentid;
+		var answered = await DATA.query('SELECT DISTINCT userid FROM "{0}"."tbl_message" WHERE parentid=$1 UNION SELECT userid FROM "{0}"."tbl_message" WHERE id=$1'.format(CONF.schema), [parentid]).promise();
+		followers = answered.map(n => n.userid);
+		for (var userid of recipients) {
+			if (followers.indexOf(userid) === -1 && body.indexOf('](' + userid + ')') !== -1)
+				followers.push(userid);
+		}
+		message.followers = followers;
+	}
+
 	var msg = { type: 'message', message: message, edited: !!opt.id };
 
 	for (var userid of recipients)
 		FUNC.realtime_send(userid, msg);
 
-	!opt.id && FUNC.unread(user, conversation, message, recipients);
-	!opt.id && FUNC.push(user, conversation, message, recipients).catch(ERROR('Messenger: push'));
+	if (parent) {
+		// The count of answers under the message, for everybody of the conversation
+		var counted = await DATA.query('UPDATE "{0}"."tbl_message" SET replies=COALESCE(replies,0)+1, dtreplied=$2 WHERE id=$1 RETURNING replies'.format(CONF.schema), [parent.id, message.dtcreated]).promise();
+		var info = { type: 'replies', threadid: conversation.threadid, messageid: parent.id, replies: counted.length ? counted[0].replies : 1, dtreplied: message.dtcreated, userid: user.id };
+		for (var userid of recipients)
+			FUNC.realtime_send(userid, info);
+		// Answers in a thread are not unread messages of the conversation: only its followers hear of them
+		FUNC.push(user, conversation, message, recipients.filter(n => followers.indexOf(n) !== -1), true).catch(ERROR('Messenger: push'));
+	} else if (!opt.id) {
+		FUNC.unread(user, conversation, message, recipients);
+		FUNC.push(user, conversation, message, recipients).catch(ERROR('Messenger: push'));
+	}
 	EMIT('messenger.message', message, user, conversation);
 
 	// The preview of the first link comes a moment later (secret messages have none: the site would learn of them)
@@ -764,13 +802,13 @@ FUNC.pin = async function(user, messageid) {
 	if (typeof(messageid) !== 'string')
 		throw 400;
 
-	var message = await DATA.read('tbl_message').schema(CONF.schema).fields('id,threadid,ispinned,issecret').id(messageid).promise();
+	var message = await DATA.read('tbl_message').schema(CONF.schema).fields('id,threadid,ispinned,issecret,parentid').id(messageid).promise();
 	var conversation = message ? FUNC.conversationbythread(user, message.threadid) : null;
 	if (!conversation)
 		throw 404;
 
 	// A secret message goes away in a day: it is not pinned
-	if (message.issecret && !message.ispinned)
+	if ((message.issecret || message.parentid) && !message.ispinned)
 		throw 400;
 
 	var pinned = !message.ispinned;

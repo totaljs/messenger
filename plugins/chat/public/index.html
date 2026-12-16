@@ -55,6 +55,19 @@
 		<button class="link exec" data-exec="chat/clearsearch">@(Back to the conversation)</button>
 	</ui-bind>
 
+	<ui-bind path="chat.threadopen" config="show" class="hidden chat-threadpanel block">
+		<section aria-labelledby="threadpaneltitle" class="chat-threadpanel-inner">
+			<header class="chat-threadpanel-header">
+				<i class="ti ti-comments" aria-hidden="true"></i>
+				<h2 id="threadpaneltitle" class="hellip">@(Thread)<ui-bind path="common.current" config="template" class="inline gray">
+					<script type="text/html">{{ if value }} · {{ if value.kind === 'channel' }}#{{ fi }}{{ value.item.name }}{{ fi }}</script>
+				</ui-bind></h2>
+				<button class="iconbutton exec" data-exec="chat/closethread" title="@(Close the thread)"><i class="ti ti-times" aria-hidden="true"></i><span class="sr">@(Close the thread)</span></button>
+			</header>
+			<ui-component name="chatthread" path="chat.threadview" config="height:0;group:5;label:@(Answers of the thread);empty:@(No answers yet.);placeholder:@(Answer in the thread);button:@(Send);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text);action:?/threadaction;open:?/openfile;react:?/togglereaction;send:?/threadsend" class="threadlog"></ui-component>
+		</section>
+	</ui-bind>
+
 	<div class="chat-drop" aria-hidden="true">
 		<div class="chat-drop-box">
 			<i class="ti ti-cloud-upload" aria-hidden="true"></i>
@@ -64,7 +77,7 @@
 	</div>
 
 	<div class="messages">
-		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),pin|ti ti-pin|@(Pin for everybody),unpin|ti ti-pin|@(Unpin),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply" class="chatlog"></ui-component>
+		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),pin|ti ti-pin|@(Pin for everybody),unpin|ti ti-pin|@(Unpin),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread),thread|ti ti-comments|@(Answer in a thread);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply;thread:?/openthread" class="chatlog"></ui-component>
 	</div>
 
 	<div class="composer">
@@ -263,6 +276,13 @@
 				}
 			});
 
+			exports.element.on('keydown', '.chat-threadpanel', function(e) {
+				if (e.key === 'Escape' && !e.defaultPrevented) {
+					e.preventDefault();
+					exports.closethread();
+				}
+			});
+
 			common.current && exports.changed(common.current);
 		};
 
@@ -271,6 +291,7 @@
 			// Another page: the conversation is loaded again when the person comes back (messages may have come meanwhile)
 			if (!value || common.page !== 'chat') {
 				current = null;
+				exports.closethread();
 				return;
 			}
 			if (!model)
@@ -309,6 +330,7 @@
 		exports.watch('replying', () => setTimeout2('chatdraft', savedraft, 100));
 
 		exports.open = function(conversation) {
+			exports.closethread();
 			// The draft of the conversation the person leaves is kept at once
 			clearTimeout2('chatdraft');
 			savedraft();
@@ -420,9 +442,11 @@
 				// Opened from a search or a link to one message
 				if (!before && common.pendinggoto) {
 					var id = common.pendinggoto;
+					var answer = common.pendinganswer;
 					common.pendinggoto = null;
+					common.pendinganswer = null;
 					// After the first render of the thread (it goes to the bottom) and the focus of the composer
-					setTimeout(() => exports.gotomessage(id), 250);
+					setTimeout(() => exports.gotomessage(id, answer), 250);
 				}
 			});
 		};
@@ -528,15 +552,102 @@
 				reply: reply,
 				reactions: reactions,
 				preview: m.preview || null,
+				thread: m.replies && !m.parentid ? { count: m.replies, text: m.replies === 1 ? '@(1 answer)' : '@({0} answers)'.format(m.replies), title: m.dtreplied ? ('@(last)' + ' ' + Thelpers.dndtime(m.dtreplied)) : '' } : null,
 				status: status,
 				seen: seen,
-				actions: (mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']).concat(m.issecret ? [] : [m.ispinned ? 'unpin' : 'pin'])
+				actions: (mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']).concat(m.issecret ? [] : [m.ispinned ? 'unpin' : 'pin', 'thread'])
 			};
 		};
 
 		exports.render = function() {
 			exports.set('thread', messages.map(toitem));
 		};
+
+		// ==================================
+		// Threads
+		// ==================================
+
+		// The open thread: { parent, items }
+		var openthread = null;
+		var threadreturn = null;
+
+		var findmessage = function(id) {
+			var item = messages.findItem('id', id);
+			if (!item && openthread)
+				item = openthread.parent.id === id ? openthread.parent : openthread.items.findItem('id', id);
+			return item;
+		};
+
+		exports.renderthread = function() {
+			if (!openthread)
+				return;
+			exports.set('threadview', [openthread.parent].concat(openthread.items).map(function(m) {
+				var item = toitem(m);
+				// The answers are below: no button, no actions of the conversation
+				item.thread = null;
+				item.actions = ['react', 'favorite', 'copy'];
+				return item;
+			}));
+		};
+
+		// Opens the thread of a message beside the conversation
+		exports.thread = function(id, callback) {
+			var conversation = common.current;
+			if (!conversation)
+				return;
+			threadreturn = document.activeElement;
+			exports.tapi('Messages|thread ERROR', { kind: conversation.kind, id: conversation.id, parentid: id }, function(response) {
+				if (common.current !== conversation)
+					return;
+				response.parent.dtcreated = new Date(response.parent.dtcreated);
+				for (var m of response.items)
+					m.dtcreated = new Date(m.dtcreated);
+				openthread = { parent: response.parent, items: response.items };
+				common.openthread = response.parent.id;
+				SETTER('chatthread/reconfigure', { me: common.me.id });
+				exports.renderthread();
+				exports.set('threadopen', true);
+				exports.element.aclass('hasthread');
+				setTimeout(function() {
+					exports.element.find('.threadlog .ui-chatthread-input').focus();
+					callback && callback();
+				}, 200);
+			});
+		};
+
+		exports.openthread = function(item) {
+			exports.thread(item.id);
+		};
+
+		exports.closethread = function() {
+			if (!openthread)
+				return;
+			openthread = null;
+			common.openthread = null;
+			exports.set('threadopen', false);
+			exports.set('threadview', []);
+			exports.element.rclass('hasthread');
+			threadreturn && document.contains(threadreturn) && threadreturn.focus();
+			threadreturn = null;
+		};
+
+		exports.threadsend = function(text) {
+			var conversation = common.current;
+			openthread && conversation && FUNC.wssend({ type: 'send', kind: conversation.kind, targetid: conversation.id, body: text, parentid: openthread.parent.id });
+		};
+
+		exports.threadaction = function(action, item, component, button) {
+			exports[action] && exports[action](item.id, $(button));
+		};
+
+		ON('messenger.replies', function(msg) {
+			var item = messages.findItem('id', msg.messageid);
+			if (item) {
+				item.replies = msg.replies;
+				item.dtreplied = msg.dtreplied;
+				exports.render();
+			}
+		});
 
 		exports.append = function(m) {
 			var prev = messages[messages.length - 1];
@@ -568,10 +679,11 @@
 		};
 
 		ON('messenger.preview', function(msg) {
-			var item = messages.findItem('id', msg.messageid);
+			var item = findmessage(msg.messageid);
 			if (item) {
 				item.preview = msg.preview;
 				exports.render();
+				exports.renderthread();
 			}
 		});
 
@@ -588,10 +700,11 @@
 		});
 
 		ON('messenger.reaction', function(msg) {
-			var item = messages.findItem('id', msg.messageid);
+			var item = findmessage(msg.messageid);
 			if (item) {
 				item.reactions = msg.reactions.length ? msg.reactions : null;
 				exports.render();
+				exports.renderthread();
 			}
 		});
 
@@ -640,6 +753,20 @@
 		};
 
 		ON('messenger.message', function(message, edited) {
+
+			// An answer of a thread: only the open thread shows it
+			if (message.parentid) {
+				if (openthread && openthread.parent.id === message.parentid) {
+					var answer = openthread.items.findItem('id', message.id);
+					if (answer) {
+						answer.body = message.body;
+						answer.isedited = message.isedited;
+					} else if (!edited)
+						openthread.items.push(message);
+					exports.renderthread();
+				}
+				return;
+			}
 
 			var conversation = common.current;
 			if (!conversation || common.page !== 'chat' || model.searching)
@@ -847,7 +974,7 @@
 		};
 
 		exports.copy = function(id) {
-			var item = messages.findItem('id', id);
+			var item = findmessage(id);
 			item && SETTER('clipboard/copy', FUNC.mentionstext(item.body));
 			SETTER('notify/success', '@(Copied.)');
 		};
@@ -916,10 +1043,17 @@
 		});
 
 		// Goes to a message of the open conversation: older pages are loaded until it is there
-		exports.gotomessage = function(id) {
+		exports.gotomessage = function(id, answer) {
 			var com = exports.element.find('.chatlog').component();
 			if (!com)
 				return;
+			// An answer of a thread: its thread opens at the answer
+			if (answer) {
+				exports.thread(id, function() {
+					var log = exports.element.find('.threadlog').component();
+					log && log.goto(answer);
+				});
+			}
 			if (model.searching) {
 				// The search shows other messages: back to the conversation first
 				exports.element.find('.chatsearch').val('');

@@ -204,8 +204,10 @@ NEWACTION('Messages|list', {
 		}
 
 		var builder = DATA.find('tbl_message').schema(CONF.schema);
-		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,replyid,preview,ispinned,dtupdated,dtcreated');
+		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,replyid,preview,ispinned,replies,dtreplied,dtupdated,dtcreated');
 		builder.where('threadid', conversation.threadid);
+		// The answers of threads are in their threads
+		builder.where('parentid IS NULL');
 		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
 
 		if (model.q)
@@ -270,7 +272,7 @@ NEWACTION('Messages|search', {
 		}
 
 		var builder = DATA.find('tbl_message').schema(CONF.schema);
-		builder.fields('id,threadid,userid,body,files,dtcreated');
+		builder.fields('id,threadid,userid,body,files,parentid,dtcreated');
 		builder.in('threadid', Object.keys(threads));
 		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
 		builder.search('search', q);
@@ -282,6 +284,49 @@ NEWACTION('Messages|search', {
 			m.conversation = threads[m.threadid];
 
 		$.callback(items);
+	}
+});
+
+// A message and its thread of answers (a thread has 500 answers at most on the screen)
+NEWACTION('Messages|thread', {
+	name: 'Thread of a message',
+	route: '+API ?',
+	input: '*kind:{channel|user}, *id:String, *parentid:String',
+	user: true,
+	action: async function($, model) {
+
+		var user = FUNC.me($);
+		var conversation = FUNC.conversation(user, model.kind, model.id);
+
+		if (!conversation) {
+			$.invalid(404);
+			return;
+		}
+
+		var fields = 'id,threadid,userid,body,files,isrobot,ismobile,isedited,replyid,preview,parentid,replies,dtupdated,dtcreated';
+		var parent = await DATA.read('tbl_message').schema(CONF.schema).fields(fields).id(model.parentid).where('threadid', conversation.threadid).where('parentid IS NULL').promise($);
+
+		if (!parent) {
+			$.invalid(404);
+			return;
+		}
+
+		var builder = DATA.find('tbl_message').schema(CONF.schema);
+		builder.fields(fields);
+		builder.where('threadid', conversation.threadid);
+		builder.where('parentid', parent.id);
+		builder.sort('dtcreated', true);
+		builder.take(500);
+
+		var items = await builder.promise($);
+		items.reverse();
+
+		var reactions = await FUNC.reactions([parent.id].concat(items.map(m => m.id)));
+		parent.reactions = reactions[parent.id] || null;
+		for (var m of items)
+			m.reactions = reactions[m.id] || null;
+
+		$.callback({ parent: parent, items: items, reads: FUNC.reads(user, conversation) });
 	}
 });
 
@@ -327,7 +372,7 @@ NEWACTION('Messages|files', {
 		}
 
 		var builder = DATA.find('tbl_message').schema(CONF.schema);
-		builder.fields('id,userid,files,dtcreated');
+		builder.fields('id,userid,files,parentid,dtcreated');
 		builder.where('threadid', conversation.threadid);
 		builder.where('files IS NOT NULL');
 		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
@@ -340,6 +385,7 @@ NEWACTION('Messages|files', {
 		for (var message of response) {
 			for (var file of message.files) {
 				file.messageid = message.id;
+				file.parentid = message.parentid;
 				file.userid = message.userid;
 				file.dtcreated = message.dtcreated;
 				output.push(file);
@@ -354,7 +400,7 @@ NEWACTION('Messages|files', {
 NEWACTION('Messages|send', {
 	name: 'Send a message',
 	route: '+API ?',
-	input: '*kind:{channel|user}, *targetid:String, id:String, body:String, files:[Object], secret:Boolean, reply:String',
+	input: '*kind:{channel|user}, *targetid:String, id:String, body:String, files:[Object], secret:Boolean, reply:String, parentid:String',
 	user: true,
 	action: async function($, model) {
 		try {
