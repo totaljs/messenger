@@ -332,13 +332,14 @@ NEWACTION('Messages|files', {
 		builder.where('files IS NOT NULL');
 		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
 		builder.sort('dtcreated', true);
-		builder.take(100);
+		builder.take(300);
 
 		var response = await builder.promise($);
 		var output = [];
 
 		for (var message of response) {
 			for (var file of message.files) {
+				file.messageid = message.id;
 				file.userid = message.userid;
 				file.dtcreated = message.dtcreated;
 				output.push(file);

@@ -1,21 +1,44 @@
-<ui-component name="miniform" path="common.form" config="if:formfiles;icon:ti ti-paperclip;title:@(Files of the conversation);reload:formfiles/reload;closeesc:1;closeoutside:1;width:560" class="hidden" plugin="formfiles">
+<ui-component name="miniform" path="common.form" config="if:formfiles;icon:ti ti-paperclip;title:@(Files of the conversation);reload:formfiles/reload;closeesc:1;closeoutside:1;width:640" class="hidden" plugin="formfiles">
 	<div class="padding">
-		<ui-bind path="?.items" config="template" class="block">
+		<ui-bind path="?" config="template" class="block">
 			<script type="text/html">
-				{{ if value && value.length }}
-				<ul class="fileslist">
-					{{ foreach m in value }}
-					<li>
-						<a href="{{ m.url }}" {{ if !m.image }}download="{{ m.name }}"{{ fi }} target="_blank" rel="noopener">
-							{{ if m.image }}<img src="{{ m.url }}" alt="" loading="lazy" />{{ else }}<i class="ti ti-file" aria-hidden="true"></i>{{ fi }}
-							<span class="hellip">{{ m.name }}</span>
-						</a>
-						<span class="gray">{{ m.author }} · {{ m.size | filesize }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span>
-					</li>
-					{{ end }}
-				</ul>
+				{{ if value && value.loaded }}
+				<div class="gallery-tabs" role="tablist" aria-label="@(Files of the conversation)">
+					<button role="tab" class="exec{{ if value.tab === 'images' }} selected{{ fi }}" data-exec="formfiles/tab" data-tab="images" aria-selected="{{ if value.tab === 'images' }}true{{ else }}false{{ fi }}"><i class="ti ti-image" aria-hidden="true"></i>@(Images) <span class="gallery-count">{{ value.images.length }}</span></button>
+					<button role="tab" class="exec{{ if value.tab === 'files' }} selected{{ fi }}" data-exec="formfiles/tab" data-tab="files" aria-selected="{{ if value.tab === 'files' }}true{{ else }}false{{ fi }}"><i class="ti ti-file" aria-hidden="true"></i>@(Documents) <span class="gallery-count">{{ value.files.length }}</span></button>
+				</div>
+				<div role="tabpanel" class="gallery-panel">
+				{{ if value.tab === 'images' }}
+					{{ if value.images.length }}
+					<div class="gallery-grid img-container">
+						{{ foreach m in value.images }}
+						<button class="gallery-image exec" data-exec="formfiles/view" title="{{ m.name }} · {{ m.author }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}"><img class="img-viewer" src="{{ m.url }}" alt="{{ m.name }}" loading="lazy" /></button>
+						{{ end }}
+					</div>
+					{{ else }}
+					<p class="emptytext">@(Nobody has sent an image here yet.)</p>
+					{{ fi }}
 				{{ else }}
-				<p class="emptytext">@(Nobody has sent a file here yet.)</p>
+					{{ if value.files.length }}
+					<ul class="fileslist">
+						{{ foreach m in value.files }}
+						<li>
+							<i class="ti {{ m.icon }} fileslist-icon" aria-hidden="true"></i>
+							<div class="fileslist-info">
+								<a href="{{ m.url }}" download="{{ m.name }}" class="hellip">{{ m.name }}</a>
+								<span class="gray">{{ m.author }} · {{ m.size | filesize }} · {{ m.dtcreated | format('dd.MM.yyyy HH:mm') }}</span>
+							</div>
+							<button class="link exec" data-exec="formfiles/go" data-id="{{ m.messageid }}">@(Go to the message)</button>
+						</li>
+						{{ end }}
+					</ul>
+					{{ else }}
+					<p class="emptytext">@(Nobody has sent a document here yet.)</p>
+					{{ fi }}
+				{{ fi }}
+				</div>
+				{{ else }}
+				<p class="emptytext">@(Loading...)</p>
 				{{ fi }}
 			</script>
 		</ui-bind>
@@ -182,18 +205,47 @@
 
 	PLUGIN('formfiles', function(exports) {
 
+		var ICONS = { pdf: 'ti-file-pdf', doc: 'ti-file-word', docx: 'ti-file-word', odt: 'ti-file-word', xls: 'ti-file-excel', xlsx: 'ti-file-excel', ods: 'ti-file-excel', csv: 'ti-file-excel', ppt: 'ti-file-powerpoint', pptx: 'ti-file-powerpoint', odp: 'ti-file-powerpoint', js: 'ti-file-code', json: 'ti-file-code', html: 'ti-file-code', css: 'ti-file-code', sql: 'ti-file-code' };
+
 		exports.reload = function() {
 			var conversation = common.current;
-			exports.set('items', []);
+			exports.set({ loaded: false, tab: 'images', images: [], files: [] });
 			conversation && exports.tapi('Messages|files ERROR', { kind: conversation.kind, id: conversation.id }, function(response) {
+				var images = [];
+				var files = [];
 				for (var m of response) {
 					var user = FUNC.user(m.userid);
-					m.author = user ? user.name : '';
-					m.image = FUNC.isimage(m);
+					m.author = user ? user.name : '@(Removed person)';
 					m.dtcreated = new Date(m.dtcreated);
+					if (FUNC.isimage(m))
+						images.push(m);
+					else {
+						m.icon = ICONS[(m.name || '').split('.').pop().toLowerCase()] || 'ti-file';
+						files.push(m);
+					}
 				}
-				exports.set('items', response);
+				// The documents first when there are no images
+				exports.set({ loaded: true, tab: images.length || !files.length ? 'images' : 'files', images: images, files: files });
 			});
+		};
+
+		exports.tab = function(el) {
+			exports.set('tab', el.attrd('tab'));
+			setTimeout(() => exports.element.find('.gallery-tabs .selected').focus(), 10);
+		};
+
+		// The viewer of images does not open on small screens: the image opens in a new tab there
+		exports.view = function(el) {
+			var img = el.find('img');
+			if (WIDTH() === 'xs')
+				W.open(img.attr('src'), '_blank', 'noopener');
+			else
+				SETTER('imageviewer/show', img);
+		};
+
+		exports.go = function(el) {
+			SET('common.form', '');
+			EXEC('chat/gotomessage', el.attrd('id'));
 		};
 
 	});

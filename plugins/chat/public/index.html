@@ -631,7 +631,10 @@
 				var img = exports.element.find('.ui-chatthread-image img').filter(function() {
 					return this.getAttribute('src') === file.url;
 				}).first();
-				img.length && SETTER('imageviewer/show', img);
+				if (WIDTH() === 'xs')
+					W.open(file.url, '_blank', 'noopener');
+				else
+					img.length && SETTER('imageviewer/show', img);
 			} else
 				W.open(file.url, '_blank', 'noopener');
 		};
