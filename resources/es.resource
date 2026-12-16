@@ -1,7 +1,10 @@
 Tqz75tc      : Este correo ya está en uso
 T190xebj     : El mensaje está vacío
+Tizbi97      : Una conversación tiene como mucho 50 mensajes fijados.
 T1d14s8m     : Mensaje nuevo de {0}: {1}
 T1fouky8     : Mensajes sin leer en {0}
+T8ffuqe      : Un mensaje secreto
+Tzo8l7r      : Mensaje nuevo en #{0}
 Tizbdg9      : Mi cuenta
 T1m274uj     : Demasiados intentos, prueba más tarde
 T11yih4a     : Correo o contraseña incorrectos
@@ -20,8 +23,14 @@ Txss8dv      : Cambiar la foto
 T17bbo07     : Quitar la foto
 T1m5f0q7     : Tu nombre, tu correo y tu contraseña se gestionan en OpenPlatform.
 T1fvl7       : Nombre
+T4ve9c       : Emoji del estado
+T175d463     : Quitar el emoji
 T1d2fi0y     : Por ejemplo: De vacaciones hasta el lunes
 T154b66q     : Estado
+Tjndg8k      : No molestar todos los días
+T1b4cq       : De
+T2uz         : a
+Tyenoxe      : En estas horas no suena ni aparece nada y los demás ven que no quieres que te molesten. Déjalas vacías para no usarlo.
 Tkaq1y3      : Déjala vacía para mantener la actual
 Twmjby3      : Contraseña nueva
 T7i9qvs      : Al menos 8 caracteres.
@@ -34,6 +43,7 @@ T1qokrk4     : Aspecto
 Tf51h43      : Envíame un correo cada mañana si tengo mensajes sin leer
 T1j2ql       : Guardar
 Tccquo1      : Elige una imagen de 2 MB como mucho.
+Txlmyo7      : Rellena las dos horas de «No molestar», o ninguna.
 T14u861z     : Guardado.
 Torfp4g      : Canales
 T1faiu3x     : Por ejemplo: marketing
@@ -49,8 +59,23 @@ Tg2a5id      : ¿Quitar este canal? Nadie volverá a verlo ni a ver sus mensajes
 T1rma1gu     : Quitado.
 T18znc       : Chat
 T1qytlf6     : Archivos de la conversación
-T11lb4eu     : Aquí nadie ha enviado archivos todavía.
+T10a042g     : Imágenes
+T1cqvdzs     : Documentos
+Te09bvn      : Nadie ha enviado todavía una imagen aquí.
+T12sppvv     : Ir al mensaje
+T1ui8kc5     : Nadie ha enviado todavía un documento aquí.
+T13pudaq     : Cargando...
 T12tjh4      : Cerrar
+T7in8fo      : Mensajes fijados
+Tu9xpq7      : Fijado por
+T1cr4n0      : Desfijar
+T1gg8acr     : No hay nada fijado aquí. Fija un mensaje desde su menú.
+Tpnnshb      : Buscar en los mensajes
+T1nq3i86     : Palabras del mensaje
+Tf0xb84      : Buscando...
+Tzobpye      : Los 50 mensajes más recientes
+T1rdzryk     : mensajes
+T1ud1zi8     : Ningún mensaje tiene estas palabras.
 Tpdxwt6      : Formato de los mensajes
 T1nwt0ah     : Los mensajes se escriben en Markdown:
 T1sxol       : negrita
@@ -66,6 +91,8 @@ T1pb5rz      : líneas
 Tvdrh50      : un bloque de código
 T1th3lu4     : Escribe <b>@</b> para mencionar a alguien. Pulsa <b>Intro</b> para enviar, <b>Mayúsculas+Intro</b> para una línea nueva y <b>Flecha arriba</b> para editar tu último mensaje.
 T1kuu0j      : Pega una imagen o suelta archivos en la página para adjuntarlos.
+To55nhx      : Persona quitada
+T1n23y65     : No molestar
 T1350pkj     : En línea
 T1x35xf      : Desconectado
 T1fyash2     : Buscar en la conversación
@@ -77,7 +104,23 @@ T1sg4sl9     : Sigues este canal. Pulsa para dejar de seguirlo.
 T1tn4qkl     : Seguir el canal
 T1c4m9       : Ayuda
 T1xdeor3     : Ayuda con el formato
+Tiv1gvb      : 1 fijado
+T1iosn2w     : fijados
 T19s2vy6     : Volver a la conversación
+T15f1smi     : Hilo
+T1y7bdgh     : Cerrar el hilo
+T1j58et3     : Respuestas del hilo
+T1yks0s0     : Todavía no hay respuestas.
+Tkjbd0y      : Responde en el hilo
+T1j5ig       : Enviar
+Tjzqwoo      : Mensajes anteriores
+T107nm94     : Te menciona
+T1j5iw       : Enviado
+T1j5az       : Visto
+Ta47chl      : Respuesta a {0}
+T1axopr      : Reaccionar
+T15e7hv5     : Añadir a favoritos
+T9uvgkn      : Copiar el texto
 T13x2xq1     : Suelta aquí los archivos
 T1lbglef     : Se añaden a tu mensaje. Hasta 20 MB cada uno.
 T1sghbos     : Mensajes
@@ -85,16 +128,10 @@ Tc9ki5p      : Todavía no hay mensajes. Escribe el primero.
 T4uutpo      : Mensajes nuevos
 Tbwr191      : {0} está escribiendo
 T16867kr     : {0} están escribiendo
-Tjzqwoo      : Mensajes anteriores
-T107nm94     : Te menciona
-T1j5iw       : Enviado
-T1j5az       : Visto
-Ta47chl      : Respuesta a {0}
-T1axopr      : Reaccionar
 T1ay022      : Responder
-T15e7hv5     : Añadir a favoritos
-T9uvgkn      : Copiar el texto
+T1lrbubf     : Fijar para todos
 T1idw6i2     : Marcar como no leído
+Tky4a2q      : Responder en un hilo
 Tyslhab      : Respondiendo a
 Thvgrxx      : Cancelar la respuesta
 T19521s      : Editando un mensaje
@@ -108,16 +145,17 @@ T1j5bs4e     : Pulgar arriba
 T24u30n      : Enviar un pulgar arriba
 Tkqf1o8      : Mensaje secreto: desaparece a las 24 horas y la búsqueda no lo encuentra
 Tqyth9z      : Mensaje secreto
-T1j5ig       : Enviar
 Tbxnvmx      : El próximo mensaje es secreto: desaparece a las 24 horas.
 T18jgtl8     : Imagen pegada
 T18kwvqj     : # mensajes encontrados,# mensaje encontrado,# mensajes encontrados,# mensajes encontrados
-To55nhx      : Persona quitada
 T23ev        : bot
 T1o52nek     : Visto por
 T110ybva     : {0} más
 T1k1je0g     : secreto
 T1degrah     : editado
+Tbu7hjh      : 1 respuesta
+T11djb6l     : {0} respuestas
+T1z1cm       : la última
 T1nwhlnf     : El mensaje ya no está en la conversación.
 T1xl0925     : Espera a que se suban los archivos.
 T1vkf4sp     : Estos archivos pasan de 20 MB:
@@ -179,6 +217,7 @@ Thvquyz      : Avisos desactivados
 T1nh5q14     : Avisos del navegador
 T4pfg5y      : Conectando...
 Tnvjnhq      : Busca un canal o una persona
+Te18x7v      : Buscar en los mensajes:
 T10mlk4q     : Canales y mensajes directos
 T13gvb5      : Borrador
 T1l2aap      : borrador
@@ -187,21 +226,31 @@ T1q2qnf      : silenciado
 T1l4u373     : sin leer
 Twau937      : Mensajes directos
 Tb9jyn7      : Conversación nueva
+T4lk331      : no molestar
 T2kgv        : tú
 Tnurb2o      : Ocultar la conversación
 T1vfkcnq     : Ocultar la conversación con
+T1ucmla      : hasta
+Tcq77lj      : Avisos activados
 T1fblr       : Menú
 T66xbij      : Salir
 T13gso0u     : Mostrar las conversaciones
 T1c7py9      : Hoy
 T6bfbz6      : Ayer
 T1f53gvf     : Mensaje nuevo de {0}
-Tzo8l7r      : Mensaje nuevo en #{0}
 T1axlo       : Archivo
 T1k64zkd     : No se ha podido enviar el mensaje.
 T1sb56m3     : El navegador bloquea los avisos de esta página. Permítelos en los ajustes del sitio.
 Tt6dzlb      : ¿Ocultar la conversación?
 T3nqu6z      : Busca a una persona
+T1hvlu6d     : mañana
+T1i49v19     : Pausar 30 minutos
+Tr8mat0      : Pausar 1 hora
+T6q8xkw      : Pausar 2 horas
+T12oe3ti     : Hasta mañana a las 8:00
+T7a4681      : Hasta el lunes a las 8:00
+Tnilser      : Quitar la pausa
+T154gxra     : Todos los días a las mismas horas...
 Tnyv2qw      : Mensajes sin leer en
 T15fz5e      : Hola
 T1u1odjo     : Tienes mensajes sin leer:
