@@ -275,6 +275,8 @@ button { font-family: inherit; }
 .chat .ui-chatthread-typing { padding: 0 20px 6px; font-size: 13px; }
 .chat .ui-chatthread-image img { max-width: min(320px, 100%); max-height: 260px; }
 .chat .ui-chatthread-empty { padding: 60px 20px; color: var(--text2); }
+/* Every group of messages says who wrote it, the own ones too (in the bubble of the app colour, in white) */
+.chat .ui-chatthread-mine.ui-chatthread-first .ui-chatthread-author { display: block; color: #FFF; }
 .chat .ui-chatthread-mine .mention { background-color: rgba(255,255,255,0.22); color: #FFF; }
 .chat .ui-chatthread-mine .mention-me { color: #FFF !important; }
 .chat .ui-chatthread-html img { max-width: 100%; max-height: 360px; border-radius: 8px; }
