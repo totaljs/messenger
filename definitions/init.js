@@ -25,28 +25,6 @@ MAIN.threads = {};    // userid → { targetid → state }
 MAIN.clients = {};    // userid → Set of WebSocket clients
 MAIN.ready = false;
 
-// Changes of the tables after the first version: database.sql creates them only in a new database
-var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid" text;' +
-	'ALTER TABLE "{0}"."tbl_thread" ADD COLUMN IF NOT EXISTS "dtread" timestamp;' +
-	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "preview" jsonb;' +
-	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "statusemoji" text;' +
-	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dndfrom" text;' +
-	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dndto" text;' +
-	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "dnduntil" timestamp;' +
-	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "timezone" text;' +
-	'ALTER TABLE "{0}"."tbl_user" ADD COLUMN IF NOT EXISTS "avatar" text;' +
-	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_push" ("endpoint" text NOT NULL, "userid" text NOT NULL, "p256dh" text NOT NULL, "auth" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("endpoint"));' +
-	'CREATE INDEX IF NOT EXISTS "tbl_push_idx_user" ON "{0}"."tbl_push" ("userid");' +
-	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "ispinned" bool DEFAULT false;' +
-	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "pinnedby" text;' +
-	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "dtpinned" timestamp;' +
-	'CREATE INDEX IF NOT EXISTS "tbl_message_idx_pinned" ON "{0}"."tbl_message" ("threadid") WHERE "ispinned"=true;' +
-	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "parentid" text;' +
-	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replies" int4 DEFAULT 0;' +
-	'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "dtreplied" timestamp;' +
-	'CREATE INDEX IF NOT EXISTS "tbl_message_idx_parent" ON "{0}"."tbl_message" ("parentid") WHERE "parentid" IS NOT NULL;' +
-	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_reaction" ("messageid" text NOT NULL, "userid" text NOT NULL, "emoji" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("messageid", "userid", "emoji"));';
-
 var USER_FIELDS = 'id,name,linker,email,password,salt,status,statusemoji,avatar,dndfrom,dndto,dnduntil,timezone,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
 var MAX_BODY = 4000;
 
@@ -60,8 +38,6 @@ ON('configure', async function() {
 		return;
 
 	try {
-
-		await DATA.query(UPGRADE.format(CONF.schema)).promise();
 
 		var users = await DATA.find('tbl_user').schema(CONF.schema).fields(USER_FIELDS).where('isremoved', false).promise();
 		var channels = await DATA.find('tbl_channel').schema(CONF.schema).fields('id,name,linker,description,dtcreated').where('isremoved', false).promise();

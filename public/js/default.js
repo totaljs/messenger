@@ -65,12 +65,24 @@ FUNC.avatarurl = function(user, variant) {
 	com.config.variant = variant;
 	com.setter(user.id);
 	com.config.variant = '';
+	// The style UserAvatar chose from the id, for a person who has not chosen one
+	if (!variant)
+		AVATARS[user.id + '|style'] = com.dom.getAttribute('data-variant') || '';
 	var svg = com.dom.innerHTML;
 	if (svg.indexOf('<svg') === -1)
 		return '';
 
 	AVATARS[key] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 	return AVATARS[key];
+};
+
+// The style of the avatar of a person: the chosen one, or the one UserAvatar chose from the id
+FUNC.avatarstyle = function(user) {
+	if (user.avatar)
+		return user.avatar;
+	if (AVATARS[user.id + '|style'] == null)
+		FUNC.avatarurl(user, '');
+	return AVATARS[user.id + '|style'] || '';
 };
 
 FUNC.avatar = function(user, size) {

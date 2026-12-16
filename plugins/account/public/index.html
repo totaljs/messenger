@@ -34,7 +34,7 @@
 						{{ else }}
 						<div class="avatar-styles" role="radiogroup" aria-label="@(Style of the avatar)">
 							{{ foreach m in value.$styles }}
-							<button type="button" role="radio" class="avatar-style exec{{ if m.id === (value.avatar || '') }} selected{{ fi }}" data-exec="account/avatar" data-id="{{ m.id }}" aria-checked="{{ if m.id === (value.avatar || '') }}true{{ else }}false{{ fi }}" title="{{ m.name }}"><img src="{{ m.url }}" width="48" height="48" alt="" /><span>{{ m.name }}</span></button>
+							<button type="button" role="radio" class="avatar-style exec{{ if m.id === value.$style }} selected{{ fi }}" data-exec="account/avatar" data-id="{{ m.id }}" aria-checked="{{ if m.id === value.$style }}true{{ else }}false{{ fi }}" title="{{ m.name }}"><img src="{{ m.url }}" width="48" height="48" alt="" /><span>{{ m.name }}</span></button>
 							{{ end }}
 						</div>
 						{{ fi }}
@@ -110,6 +110,8 @@
 		exports.reload = function() {
 			exports.tapi('Account|read ERROR', function(response) {
 				response.$styles = styles(response);
+				// Who has not chosen one sees the style that was chosen from their id
+				response.$style = FUNC.avatarstyle(response);
 				exports.set('@reset', response);
 				exports.element.find('.dndfrom').val(response.dndfrom || '');
 				exports.element.find('.dndto').val(response.dndto || '');
@@ -139,11 +141,12 @@
 
 		// The styles of UserAvatar drawn with the id of the person
 		var styles = function(model) {
-			var names = { '': '@(Automatic)', marble: '@(Marble)', beam: '@(Face)', pixel: '@(Pixels)', sunset: '@(Sunset)', ring: '@(Rings)', bauhaus: '@(Bauhaus)' };
+			var names = { marble: '@(Marble)', beam: '@(Face)', pixel: '@(Pixels)', sunset: '@(Sunset)', ring: '@(Rings)', bauhaus: '@(Bauhaus)' };
 			return Object.keys(names).map(id => ({ id: id, name: names[id], url: FUNC.avatarurl(model, id) }));
 		};
 
 		exports.avatar = function(el) {
+			exports.set('$style', el.attrd('id'));
 			exports.set('avatar @change', el.attrd('id') || '');
 			exports.upd('');
 		};

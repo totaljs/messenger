@@ -46,7 +46,6 @@ T1qokrk4     : Aspecto
 Tf51h43      : Envíame un correo cada mañana si tengo mensajes sin leer
 T1j2ql       : Guardar
 Tccquo1      : Elige una imagen de 2 MB como mucho.
-T1otkkjv     : Automático
 T11zvtr1     : Mármol
 T1argd       : Cara
 T13jixu5     : Píxeles

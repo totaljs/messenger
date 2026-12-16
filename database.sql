@@ -167,6 +167,7 @@ CREATE TABLE "{0}"."tbl_task" (
 
 CREATE INDEX "tbl_message_idx_thread" ON "{0}"."tbl_message" USING btree ("threadid", "dtcreated" DESC);
 CREATE INDEX "tbl_message_idx_files" ON "{0}"."tbl_message" USING btree ("threadid") WHERE "files" IS NOT NULL;
+CREATE INDEX "tbl_message_idx_pinned" ON "{0}"."tbl_message" USING btree ("threadid") WHERE "ispinned"=true;
 CREATE INDEX "tbl_message_idx_parent" ON "{0}"."tbl_message" USING btree ("parentid") WHERE "parentid" IS NOT NULL;
 CREATE INDEX "tbl_message_idx_expire" ON "{0}"."tbl_message" USING btree ("dtexpire") WHERE "dtexpire" IS NOT NULL;
 CREATE INDEX "tbl_favorite_idx_user" ON "{0}"."tbl_favorite" USING btree ("userid");
