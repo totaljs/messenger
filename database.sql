@@ -83,6 +83,7 @@ CREATE TABLE "{0}"."tbl_message" (
 	"ismobile" bool DEFAULT false,
 	"issecret" bool DEFAULT false,
 	"isedited" bool DEFAULT false,
+	"replyid" text,
 	"dtexpire" timestamp,
 	"dtupdated" timestamp,
 	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
@@ -100,6 +101,15 @@ CREATE TABLE "{0}"."tbl_thread" (
 	"dtmute" timestamp,
 	"dtupdated" timestamp DEFAULT timezone('utc'::text, now()),
 	PRIMARY KEY ("userid", "targetid")
+);
+
+-- One emoji of one person on one message
+CREATE TABLE "{0}"."tbl_reaction" (
+	"messageid" text NOT NULL,
+	"userid" text NOT NULL,
+	"emoji" text NOT NULL,
+	"dtcreated" timestamp DEFAULT timezone('utc'::text, now()),
+	PRIMARY KEY ("messageid", "userid", "emoji")
 );
 
 CREATE TABLE "{0}"."tbl_favorite" (

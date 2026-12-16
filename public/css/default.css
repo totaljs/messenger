@@ -189,7 +189,8 @@ button { font-family: inherit; }
 .chat .ui-chatthread-title { display: none; }
 .chat .ui-chatthread, .ui-dark .chat .ui-chatthread { --ctbg: var(--bg); --ctother: var(--bg3); border: 0; border-radius: 0; background-color: var(--bg); color: var(--text); font-size: 15px; }
 .chat .ui-chatthread-log { padding: 12px 20px 8px; }
-.chat .ui-chatthread-bubble { max-width: min(72%, 640px); padding: 8px 12px 6px; border-radius: 18px; }
+.chat .ui-chatthread-body { max-width: min(72%, 640px); }
+.chat .ui-chatthread-bubble { padding: 8px 12px 6px; border-radius: 18px; }
 .chat .ui-chatthread-avatar { width: 32px; height: 32px; font-size: 12px; }
 .chat .ui-chatthread-author { font-size: 13px; }
 .chat .ui-chatthread-meta { font-size: 11.5px; }
@@ -204,6 +205,11 @@ button { font-family: inherit; }
 .chat .ui-chatthread-bubble:has(.message-emoji) .ui-chatthread-meta { color: var(--text2); }
 
 .composer { padding: 4px 20px 16px; }
+.composer-quote { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 6px 6px 6px 12px; border-left: 3px solid var(--color); border-radius: 8px; background-color: var(--bg2); font-size: 13px; }
+.composer-quote > i { color: var(--color); }
+.composer-quote-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.composer-quote-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text2); }
+.composer-quote .iconbutton { width: 28px; height: 28px; font-size: 14px; }
 .composer-banner, .composer-note, .composer-progress { font-size: 13px; color: var(--text2); padding: 4px 2px; }
 .composer-banner i, .composer-note i, .composer-progress i { margin-right: 6px; }
 .composer-files ul { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -307,7 +313,7 @@ button { font-family: inherit; }
 	.page-body { padding: 16px; }
 	.datatable th:nth-child(3), .datatable td:nth-child(3), .datatable th:nth-child(4), .datatable td:nth-child(4) { display: none; }
 	.chat .ui-chatthread-log { padding: 10px 12px 6px; }
-	.chat .ui-chatthread-bubble { max-width: 82%; }
+	.chat .ui-chatthread-body { max-width: 82%; }
 	.composer { padding: 4px 10px 10px; }
 }
 

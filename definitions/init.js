@@ -25,6 +25,10 @@ MAIN.threads = {};    // userid → { targetid → state }
 MAIN.clients = {};    // userid → Set of WebSocket clients
 MAIN.ready = false;
 
+// Changes of the tables after the first version: database.sql creates them only in a new database
+var UPGRADE = 'ALTER TABLE "{0}"."tbl_message" ADD COLUMN IF NOT EXISTS "replyid" text;' +
+	'CREATE TABLE IF NOT EXISTS "{0}"."tbl_reaction" ("messageid" text NOT NULL, "userid" text NOT NULL, "emoji" text NOT NULL, "dtcreated" timestamp DEFAULT timezone(\'utc\'::text, now()), PRIMARY KEY ("messageid", "userid", "emoji"));';
+
 var USER_FIELDS = 'id,name,linker,email,password,salt,status,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
 var MAX_BODY = 4000;
 
@@ -38,6 +42,8 @@ ON('configure', async function() {
 		return;
 
 	try {
+
+		await DATA.query(UPGRADE.format(CONF.schema)).promise();
 
 		var users = await DATA.find('tbl_user').schema(CONF.schema).fields(USER_FIELDS).where('isremoved', false).promise();
 		var channels = await DATA.find('tbl_channel').schema(CONF.schema).fields('id,name,linker,description,dtcreated').where('isremoved', false).promise();
@@ -459,7 +465,14 @@ FUNC.send = async function(user, opt) {
 		throw '@(The message is empty)';
 
 	var message;
+	var reply = null;
 	var search = (body + ' ' + (files ? files.map(n => n.name).join(' ') : '')).toSearch();
+
+	// A reply: the message it answers must be in the same conversation
+	if (!opt.id && opt.reply && typeof(opt.reply) === 'string') {
+		reply = await DATA.read('tbl_message').schema(CONF.schema).fields('id,userid,body,files').id(opt.reply).where('threadid', conversation.threadid).promise();
+		reply = reply ? FUNC.replyinfo(reply) : null;
+	}
 
 	if (opt.id) {
 
@@ -486,6 +499,7 @@ FUNC.send = async function(user, opt) {
 		message.isrobot = !!opt.robot;
 		message.ismobile = !!opt.mobile;
 		message.issecret = !!opt.secret;
+		message.replyid = reply ? reply.id : null;
 		message.dtexpire = opt.secret ? NOW.add('1 day') : null;
 		message.dtcreated = new Date(); // the exact time keeps the order of fast messages
 
@@ -495,6 +509,9 @@ FUNC.send = async function(user, opt) {
 	}
 
 	delete message.search;
+
+	if (reply)
+		message.reply = reply;
 
 	var recipients = FUNC.recipients(user, conversation);
 	var msg = { type: 'message', message: message, edited: !!opt.id };
@@ -557,6 +574,63 @@ FUNC.unread = function(user, conversation, message, recipients) {
 		FUNC.realtime_send(userid, { type: 'thread', thread: FUNC.publicthread(thread) });
 		FUNC.thread_save(thread);
 	}
+};
+
+// What a reply shows of the message it answers
+FUNC.replyinfo = function(message) {
+	var file = message.files && message.files.length ? message.files[0].name : '';
+	return { id: message.id, userid: message.userid, body: (message.body || '').max(160), file: file };
+};
+
+// The reactions of messages: messageid → [{ emoji, users }] in the order they were added
+FUNC.reactions = async function(ids) {
+	var output = {};
+	if (!ids.length)
+		return output;
+	var response = await DATA.find('tbl_reaction').schema(CONF.schema).fields('messageid,userid,emoji').in('messageid', ids).sort('dtcreated').promise();
+	for (var item of response) {
+		var list = output[item.messageid] || (output[item.messageid] = []);
+		var reaction = list.findItem('emoji', item.emoji);
+		if (!reaction)
+			list.push(reaction = { emoji: item.emoji, users: [] });
+		reaction.users.push(item.userid);
+	}
+	return output;
+};
+
+// One emoji, some joined with zero width joiners or variation selectors: never text or markup
+var REG_EMOJI = /^(\p{Extended_Pictographic}|\p{Emoji_Component}|\u200d|\ufe0f|\p{Emoji_Modifier})+$/u;
+var REG_PICTURE = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u;
+
+// Adds or takes away a reaction of a person and sends the reactions of the message to the conversation
+FUNC.react = async function(user, messageid, emoji) {
+
+	if (!user || user.isblocked)
+		throw 401;
+
+	if (typeof(messageid) !== 'string' || typeof(emoji) !== 'string' || emoji.length > 16 || !REG_EMOJI.test(emoji) || !REG_PICTURE.test(emoji))
+		throw 400;
+
+	var message = await DATA.read('tbl_message').schema(CONF.schema).fields('id,threadid').id(messageid).promise();
+	var conversation = message ? FUNC.conversationbythread(user, message.threadid) : null;
+	if (!conversation)
+		throw 404;
+
+	var mine = await DATA.find('tbl_reaction').schema(CONF.schema).fields('emoji').where('messageid', message.id).where('userid', user.id).promise();
+
+	if (mine.findItem('emoji', emoji))
+		await DATA.remove('tbl_reaction').schema(CONF.schema).where('messageid', message.id).where('userid', user.id).where('emoji', emoji).promise();
+	else {
+		// A person adds a few different emoji to a message at most
+		if (mine.length >= 10)
+			throw 400;
+		await DATA.insert('tbl_reaction', { messageid: message.id, userid: user.id, emoji: emoji }).schema(CONF.schema).promise();
+	}
+
+	var reactions = (await FUNC.reactions([message.id]))[message.id] || [];
+	var msg = { type: 'reaction', threadid: message.threadid, messageid: message.id, reactions: reactions };
+	for (var userid of FUNC.recipients(user, conversation))
+		FUNC.realtime_send(userid, msg);
 };
 
 FUNC.publicthread = function(thread) {

@@ -108,6 +108,13 @@ function socket($) {
 				}
 				break;
 
+			// Adds or takes away a reaction
+			case 'react':
+				FUNC.react(user, msg.messageid, msg.emoji).catch(function(e) {
+					client.send({ type: 'error', error: typeof(e) === 'string' || typeof(e) === 'number' ? e : 500 });
+				});
+				break;
+
 			case 'send':
 				msg.mobile = client.mobile;
 				FUNC.send(user, msg).catch(function(e) {
@@ -183,7 +190,7 @@ NEWACTION('Messages|list', {
 		}
 
 		var builder = DATA.find('tbl_message').schema(CONF.schema);
-		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,dtupdated,dtcreated');
+		builder.fields('id,threadid,userid,body,files,isrobot,ismobile,issecret,isedited,replyid,dtupdated,dtcreated');
 		builder.where('threadid', conversation.threadid);
 		builder.where('(dtexpire IS NULL OR dtexpire>timezone(\'utc\'::text, now()))');
 
@@ -198,6 +205,25 @@ NEWACTION('Messages|list', {
 
 		var items = await builder.promise($);
 		items.reverse();
+
+		// Reactions and the messages the replies answer
+		var reactions = await FUNC.reactions(items.map(m => m.id));
+		var replyids = [];
+
+		for (var m of items) {
+			m.reactions = reactions[m.id] || null;
+			m.replyid && replyids.indexOf(m.replyid) === -1 && replyids.push(m.replyid);
+		}
+
+		if (replyids.length) {
+			var replies = await DATA.find('tbl_message').schema(CONF.schema).fields('id,userid,body,files').in('id', replyids).where('threadid', conversation.threadid).promise($);
+			for (var m of items) {
+				var reply = m.replyid ? replies.findItem('id', m.replyid) : null;
+				if (reply)
+					m.reply = FUNC.replyinfo(reply);
+			}
+		}
+
 		$.callback({ items: items, more: items.length === PAGE });
 	}
 });
@@ -244,7 +270,7 @@ NEWACTION('Messages|files', {
 NEWACTION('Messages|send', {
 	name: 'Send a message',
 	route: '+API ?',
-	input: '*kind:{channel|user}, *targetid:String, id:String, body:String, files:[Object], secret:Boolean',
+	input: '*kind:{channel|user}, *targetid:String, id:String, body:String, files:[Object], secret:Boolean, reply:String',
 	user: true,
 	action: async function($, model) {
 		try {
@@ -327,8 +353,11 @@ ON('service', function(counter) {
 	if (counter % 10 !== 0)
 		return;
 
-	// Secret messages expire after a day
-	DATA.remove('tbl_message').schema(CONF.schema).where('dtexpire<timezone(\'utc\'::text, now())').callback(NOOP);
+	// Secret messages expire after a day, their reactions go with them
+	DATA.remove('tbl_message').schema(CONF.schema).where('dtexpire<timezone(\'utc\'::text, now())').callback(function() {
+		if (counter % 60 === 0)
+			DATA.query('DELETE FROM "{0}"."tbl_reaction" r WHERE NOT EXISTS (SELECT 1 FROM "{0}"."tbl_message" m WHERE m.id=r.messageid)'.format(CONF.schema)).callback(NOOP);
+	});
 
 	// The end of a mute is sent to the person
 	for (var userid in MAIN.threads) {

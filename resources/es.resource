@@ -85,9 +85,14 @@ Tbwr191      : {0} está escribiendo
 T16867kr     : {0} están escribiendo
 Tjzqwoo      : Mensajes anteriores
 T107nm94     : Te menciona
+Ta47chl      : Respuesta a {0}
+T1axopr      : Reaccionar
+T1ay022      : Responder
 T15e7hv5     : Añadir a favoritos
 T9uvgkn      : Copiar el texto
 T1idw6i2     : Marcar como no leído
+Tyslhab      : Respondiendo a
+Thvgrxx      : Cancelar la respuesta
 T19521s      : Editando un mensaje
 T1k5dfhp     : Subiendo...
 T1ubhvde     : Escribe un mensaje. Intro lo envía, Mayúsculas+Intro hace una línea nueva.
@@ -106,6 +111,7 @@ To55nhx      : Persona quitada
 T23ev        : bot
 T1k1je0g     : secreto
 T1degrah     : editado
+T1nwhlnf     : El mensaje ya no está en la conversación.
 T1xl0925     : Espera a que se suban los archivos.
 T1le045      : No se han podido subir los archivos.
 T1srito1     : No se ha podido subir la imagen.

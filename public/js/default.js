@@ -130,6 +130,21 @@ FUNC.markdown = function(body) {
 	});
 };
 
+// One line of plain text with "…" after the given length
+FUNC.shorten = function(text, length) {
+	text = (text || '').replace(/\s+/g, ' ').trim();
+	return text.length > length ? text.substring(0, length - 1).trim() + '…' : text;
+};
+
+// "Ana, Marek and Lucía" in the language of the page
+FUNC.listformat = function(names) {
+	try {
+		return new Intl.ListFormat(DEF.language || document.documentElement.lang || undefined, { type: 'conjunction' }).format(names);
+	} catch (e) {
+		return names.join(', ');
+	}
+};
+
 FUNC.filesize = function(size) {
 	if (!size)
 		return '';
@@ -206,6 +221,10 @@ ON('message', function(msg) {
 
 		case 'message':
 			FUNC.incoming(msg.message, msg.edited);
+			break;
+
+		case 'reaction':
+			EMIT('messenger.reaction', msg);
 			break;
 
 		case 'typing':
@@ -440,6 +459,9 @@ FUNC.reloadpage = function() {
 };
 
 FUNC.showpage = function(page, current) {
+	// The unread messages of the conversation are kept before the server marks them as read (the chat may load later)
+	var thread = current ? common.threads[current.id] : null;
+	common.openedunread = thread && !thread.isunsubscribed ? (thread.unread || 0) : 0;
 	common.current = current || null;
 	SET('common.current', common.current);
 	SET('common.page', page);

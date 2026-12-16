@@ -43,10 +43,22 @@
 	</ui-bind>
 
 	<div class="messages">
-		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);actions:favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread);action:?/action;open:?/openfile;more:?/older" class="chatlog"></ui-component>
+		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply" class="chatlog"></ui-component>
 	</div>
 
 	<div class="composer">
+
+		<ui-bind path="chat.replying" config="template" class="composer-reply block">
+			<script type="text/html">
+				{{ if value }}
+				<div class="composer-quote">
+					<i class="ti ti-quote-left" aria-hidden="true"></i>
+					<div class="composer-quote-text"><b>@(Replying to) {{ value.name }}</b><span>{{ value.text }}</span></div>
+					<button class="iconbutton exec" data-exec="chat/cancelreply" title="@(Cancel the reply)"><i class="ti ti-times" aria-hidden="true"></i><span class="sr">@(Cancel the reply)</span></button>
+				</div>
+				{{ fi }}
+			</script>
+		</ui-bind>
 
 		<ui-bind path="chat.editing" config="show" class="hidden composer-banner block">
 			<i class="ti ti-pencil" aria-hidden="true"></i>@(Editing a message)
@@ -98,12 +110,13 @@
 		var loading = false;
 		var hasmore = false;
 		var typingtimeout = {};
+		var unread = 0;
 		var lasttyping = 0;
 		var messages = [];
 
 		exports.make = function() {
 
-			exports.set({ body: '', files: [], people: [], secret: false, editing: null, muted: false, channel: null, typing: [], searching: false, searchinfo: '', uploading: 0, thread: [] });
+			exports.set({ body: '', files: [], people: [], secret: false, editing: null, replying: null, muted: false, channel: null, typing: [], searching: false, searchinfo: '', uploading: 0, thread: [] });
 			model = exports.model;
 
 			// Enter sends the message: the mention list uses Enter itself when it is open (the event is then prevented)
@@ -127,6 +140,11 @@
 
 				if (e.key === 'Escape' && model.editing) {
 					exports.canceledit();
+					return;
+				}
+
+				if (e.key === 'Escape' && model.replying) {
+					exports.cancelreply();
 					return;
 				}
 
@@ -155,7 +173,12 @@
 
 		// The open conversation changed
 		exports.changed = function(value) {
-			if (!value || common.page !== 'chat' || !model)
+			// Another page: the conversation is loaded again when the person comes back (messages may have come meanwhile)
+			if (!value || common.page !== 'chat') {
+				current = null;
+				return;
+			}
+			if (!model)
 				return;
 			var key = value.kind + value.id;
 			if (current === key) {
@@ -175,13 +198,18 @@
 		exports.open = function(conversation) {
 			messages = [];
 			hasmore = false;
-			SETTER(true, 'chatthread/reconfigure', { me: common.me.id, hasmore: false });
+			// The unread messages of the conversation, read before the server marks them as read
+			unread = common.openedunread || 0;
+			common.openedunread = 0;
+			SETTER(true, 'chatthread/reset');
+			SETTER(true, 'chatthread/reconfigure', { me: common.me.id, hasmore: false, newfrom: '' });
 			exports.render();
 			exports.element.find('.chatsearch').val('');
 			model.searching = false;
 			exports.set('searching', false);
 			exports.set('typing', []);
 			exports.set('editing', null);
+			exports.set('replying', null);
 			exports.set('secret', false);
 			exports.set('files', []);
 			exports.set('body', '');
@@ -210,7 +238,24 @@
 			exports.set('channel', conversation.kind === 'channel' ? { isunsubscribed: !!thread.isunsubscribed } : null);
 		};
 
-		exports.load = function(before) {
+		// The first unread message: counted from the end, the own messages are never unread
+		var firstunread = function() {
+			var count = unread;
+			unread = 0;
+			if (!count)
+				return '';
+			var id = '';
+			for (var i = messages.length - 1; i >= 0; i--) {
+				if (messages[i].userid !== common.me.id) {
+					id = messages[i].id;
+					if (!--count)
+						break;
+				}
+			}
+			return id;
+		};
+
+		exports.load = function(before, callback) {
 
 			var conversation = common.current;
 			var query = { kind: conversation.kind, id: conversation.id };
@@ -235,7 +280,14 @@
 
 				// Older messages go at the beginning: the thread keeps the scroll position
 				messages = before ? items.concat(messages) : items;
+
+				if (!before) {
+					var newfrom = firstunread();
+					newfrom && SETTER(true, 'chatthread/reconfigure', { newfrom: newfrom });
+				}
+
 				exports.render();
+				callback && callback();
 			});
 		};
 
@@ -292,6 +344,8 @@
 			var mine = m.userid === common.me.id;
 			var tags = [];
 			var files = [];
+			var reply = null;
+			var reactions = [];
 
 			m.isrobot && tags.push({ text: '@(bot)', icon: 'ti ti-robot' });
 			m.issecret && tags.push({ text: '@(secret)', icon: 'ti ti-incognito' });
@@ -300,6 +354,18 @@
 			if (m.files) {
 				for (var file of m.files)
 					files.push({ name: file.name, url: file.url, size: file.size, image: FUNC.isimage(file) });
+			}
+
+			if (m.reply) {
+				var author = FUNC.user(m.reply.userid);
+				reply = { id: m.reply.id, name: author ? author.name : '@(Removed person)', text: FUNC.shorten(FUNC.mentionstext(m.reply.body), 120) || m.reply.file || '' };
+			}
+
+			if (m.reactions) {
+				for (var r of m.reactions) {
+					var names = r.users.map(id => (FUNC.user(id) || EMPTYOBJECT).name).filter(n => n);
+					reactions.push({ emoji: r.emoji, count: r.users.length, mine: r.users.indexOf(common.me.id) !== -1, title: FUNC.listformat(names) });
+				}
 			}
 
 			return {
@@ -312,7 +378,9 @@
 				tags: tags,
 				date: m.dtcreated,
 				highlight: !mine && mentionsme(m.body),
-				actions: mine && !m.isrobot ? ['favorite', 'copy', 'edit'] : ['favorite', 'copy', 'unread']
+				reply: reply,
+				reactions: reactions,
+				actions: mine && !m.isrobot ? ['react', 'reply', 'favorite', 'copy', 'edit'] : ['react', 'reply', 'favorite', 'copy', 'unread']
 			};
 		};
 
@@ -328,8 +396,64 @@
 			exports.render();
 		};
 
-		exports.action = function(action, item) {
-			exports[action] && exports[action](item.id);
+		exports.action = function(action, item, component, button) {
+			exports[action] && exports[action](item.id, $(button));
+		};
+
+		// ==================================
+		// Reactions and replies
+		// ==================================
+
+		exports.react = function(id, el) {
+			var opt = {};
+			opt.element = el;
+			opt.callback = function(emoji) {
+				FUNC.wssend({ type: 'react', messageid: id, emoji: emoji });
+			};
+			SETTER('emojipicker/show', opt);
+		};
+
+		exports.togglereaction = function(emoji, item) {
+			FUNC.wssend({ type: 'react', messageid: item.id, emoji: emoji });
+		};
+
+		ON('messenger.reaction', function(msg) {
+			var item = messages.findItem('id', msg.messageid);
+			if (item) {
+				item.reactions = msg.reactions.length ? msg.reactions : null;
+				exports.render();
+			}
+		});
+
+		exports.reply = function(id) {
+			var item = messages.findItem('id', id);
+			if (!item)
+				return;
+			var user = FUNC.user(item.userid) || EMPTYOBJECT;
+			var text = FUNC.shorten(FUNC.mentionstext(item.body), 120) || (item.files && item.files.length ? item.files[0].name : '');
+			exports.set('editing', null);
+			exports.set('replying', { id: id, name: user.name, text: text });
+			exports.element.find('.ui-mentioninput-input').focus();
+		};
+
+		exports.cancelreply = function() {
+			exports.set('replying', null);
+			exports.element.find('.ui-mentioninput-input').focus();
+		};
+
+		// The answered message is older than the loaded ones: older pages are loaded until it is there (a few at most)
+		exports.gotoreply = function(id, component) {
+			var tries = 0;
+			var next = function() {
+				if (component.goto(id))
+					return;
+				if (!hasmore || ++tries > 5 || model.searching) {
+					SETTER('notify/warning', '@(The message is not in the conversation anymore.)');
+					return;
+				}
+				exports.load(messages[0].dtcreated, next);
+			};
+			next();
 		};
 
 		exports.openfile = function(file) {
@@ -415,12 +539,15 @@
 
 			if (model.editing)
 				msg.id = model.editing;
+			else if (model.replying)
+				msg.reply = model.replying.id;
 
 			FUNC.wssend(msg);
 
 			exports.set('body', '');
 			exports.set('files', []);
 			exports.set('editing', null);
+			exports.set('replying', null);
 			exports.set('secret', false);
 			lasttyping = 0;
 
