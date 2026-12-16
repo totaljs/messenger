@@ -151,7 +151,7 @@ FUNC.push = async function(user, conversation, message, recipients, followers) {
 
 	for (var target of targets) {
 
-		var language = target.language || CONF.language || '';
+		var language = FUNC.language(target);
 		var data = {};
 		data.tag = message.threadid;
 		data.body = message.issecret ? TRANSLATE(language, '@(A secret message)') : text.max(160);

@@ -25,7 +25,7 @@ MAIN.threads = {};    // userid → { targetid → state }
 MAIN.clients = {};    // userid → Set of WebSocket clients
 MAIN.ready = false;
 
-var USER_FIELDS = 'id,name,linker,email,password,salt,status,statusemoji,avatar,dndfrom,dndto,dnduntil,timezone,position,department,photo,theme,language,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
+var USER_FIELDS = 'id,name,linker,email,password,salt,status,statusemoji,avatar,dndfrom,dndto,dnduntil,timezone,position,department,photo,theme,language,locale,notify,channels,isop,issa,isnotify,isblocked,dtlogged,dtnotified,dtcreated';
 var MAX_BODY = 4000;
 
 // ==================================
@@ -608,7 +608,7 @@ FUNC.send = async function(user, opt) {
 				FUNC.realtime_send(userid, update);
 		};
 		if (link)
-			FUNC.linkpreview(link, user.language || CONF.language || 'en', setpreview);
+			FUNC.linkpreview(link, FUNC.language(user) || 'en', setpreview);
 		else
 			setpreview(null);
 	}
@@ -852,6 +852,23 @@ FUNC.publicthread = function(thread) {
 	return { targetid: thread.targetid, lastid: thread.lastid, unread: thread.unread, isrecent: thread.isrecent, isunsubscribed: thread.isunsubscribed, dtmute: FUNC.ismuted(thread) ? thread.dtmute : null };
 };
 
+// The languages of the app (resources/*.resource and the default English)
+var LANGUAGES = ['en', 'es'];
+
+// The language of the mails, the pushes and the notifications: the chosen one, else the one of the browser of the person
+FUNC.language = function(user) {
+	return (user && (user.language || user.locale)) || CONF.language || '';
+};
+
+// The browser of the person says its language: kept for the messages sent without a browser (mails, pushes)
+FUNC.locale = function(user, headers) {
+	var locale = (headers['accept-language'] || '').substring(0, 2).toLowerCase();
+	if (LANGUAGES.includes(locale) && user.locale !== locale) {
+		user.locale = locale;
+		DATA.modify('tbl_user', { locale: locale }).schema(CONF.schema).id(user.id).callback(NOOP);
+	}
+};
+
 // A person of the OpenPlatform who is not online gets a notification of a direct message
 FUNC.opnotify = function(target, user, message) {
 
@@ -859,7 +876,7 @@ FUNC.opnotify = function(target, user, message) {
 		return;
 
 	var model = {};
-	model.body = TRANSLATE(target.language || CONF.language || '', '@(New message from {0}: {1})').format(user.name, message.body ? message.body.max(100) : '');
+	model.body = TRANSLATE(FUNC.language(target), '@(New message from {0}: {1})').format(user.name, message.body ? message.body.max(100) : '');
 	model.path = '/users/' + user.linker + '/';
 	model.icon = CONF.icon;
 	model.color = CONF.color;

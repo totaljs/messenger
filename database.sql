@@ -52,6 +52,7 @@ CREATE TABLE "{0}"."tbl_user" (
 	"photo" text,
 	"theme" text DEFAULT 'auto',
 	"language" text,
+	"locale" text,
 	"notify" text,
 	"channels" _text,
 	"isop" bool DEFAULT false,

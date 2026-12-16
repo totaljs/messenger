@@ -45,7 +45,7 @@ FUNC.notifyunread = async function() {
 			continue;
 
 		user.notifiedcount = model.count;
-		var language = user.language || CONF.language || '';
+		var language = FUNC.language(user);
 		MAIL(user.email, TRANSLATE(language, '@(Unread messages in {0})').format(CONF.name), 'mail/unread', model, language);
 		await DATA.modify('tbl_user', { dtnotified: NOW }).schema(CONF.schema).id(user.id).promise();
 	}

@@ -31,6 +31,7 @@ function socket($) {
 		}
 
 		client.mobile = (/mobile|android|iphone|ipad/i).test(client.headers['user-agent'] || '');
+		FUNC.locale(user, client.headers);
 
 		var msg = FUNC.directory(user);
 		msg.type = 'init';
@@ -176,11 +177,9 @@ function socket($) {
 	});
 }
 
-// The person reads a conversation: no unread messages, a direct one is shown in the list
-// A text for the person in their language, or the number of the error
 // The error of a socket message in words the person understands
 function socketerror(user, e) {
-	var language = user.language || CONF.language || '';
+	var language = FUNC.language(user);
 	if (typeof(e) === 'string')
 		return TRANSLATE(language, e);
 	if (e === 401)
