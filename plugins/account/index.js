@@ -46,6 +46,8 @@ FUNC.signin = function($, user) {
 	session.id = user.id;
 	session.expire = NOW.add('1 month');
 	$.cookie(CONF.cookie, ENCRYPTREQ($, session, MAIN.db.secret), session.expire);
+	// The own account wins: an old cookie of the OpenPlatform would be checked first and the sign in would never hold
+	$.cookie(CONF.op_cookie) && $.cookie(CONF.op_cookie, '', '-1 day');
 	user.dtlogged = NOW;
 	DATA.modify('tbl_user', { dtlogged: NOW }).schema(CONF.schema).id(user.id).callback(NOOP);
 };

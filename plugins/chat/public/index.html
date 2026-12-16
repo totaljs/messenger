@@ -59,12 +59,12 @@
 		<section aria-labelledby="threadpaneltitle" class="chat-threadpanel-inner">
 			<header class="chat-threadpanel-header">
 				<i class="ti ti-comments" aria-hidden="true"></i>
-				<h2 id="threadpaneltitle" class="hellip">@(Thread)<ui-bind path="common.current" config="template" class="inline gray">
+				<h2 id="threadpaneltitle" class="hellip" tabindex="-1">@(Thread)<ui-bind path="common.current" config="template" class="inline gray">
 					<script type="text/html">{{ if value }} · {{ if value.kind === 'channel' }}#{{ fi }}{{ value.item.name }}{{ fi }}</script>
 				</ui-bind></h2>
 				<button class="iconbutton exec" data-exec="chat/closethread" title="@(Close the thread)"><i class="ti ti-times" aria-hidden="true"></i><span class="sr">@(Close the thread)</span></button>
 			</header>
-			<ui-component name="chatthread" path="chat.threadview" config="height:0;group:5;label:@(Answers of the thread);empty:@(No answers yet.);placeholder:@(Answer in the thread);button:@(Send);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),remove|ti ti-trash|@(Remove);action:?/threadaction;open:?/openfile;react:?/togglereaction" class="threadlog"></ui-component>
+			<ui-component name="chatthread" path="chat.threadview" config="height:0;group:5;label:@(Answers of the thread);empty:@(No answers yet.);placeholder:@(Answer in the thread);button:@(Send);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),remove|ti ti-trash|@(Remove);action:?/threadaction;open:?/openfile;react:?/togglereaction;newmessages:@(New messages)" class="threadlog img-container"></ui-component>
 
 			<!-- The same composer as the conversation: mentions, emoji, files, editing -->
 			<div class="composer composer-thread">
@@ -108,7 +108,7 @@
 	</div>
 
 	<div class="messages">
-		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),pin|ti ti-pin|@(Pin for everybody),unpin|ti ti-pin|@(Unpin),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread),thread|ti ti-comments|@(Answer in a thread),remove|ti ti-trash|@(Remove);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply;thread:?/openthread" class="chatlog"></ui-component>
+		<ui-component name="chatthread" path="chat.thread" config="height:0;group:5;typing:chat.typing;label:@(Messages);empty:@(No messages yet. Write the first one.);newmessages:@(New messages);typingtext:@({0} is typing);typingmany:@({0} are typing);moretext:@(Older messages);highlighted:@(Mentions you);sent:@(Sent);read:@(Seen);replyto:@(Reply to {0});actions:react|ti ti-smile|@(React),reply|ti ti-quote-left|@(Reply),pin|ti ti-pin|@(Pin for everybody),unpin|ti ti-pin|@(Unpin),favorite|ti ti-heart|@(Add to favorites),copy|ti ti-copy|@(Copy the text),edit|ti ti-pencil|@(Edit),unread|ti ti-envelope|@(Mark as unread),thread|ti ti-comments|@(Answer in a thread),remove|ti ti-trash|@(Remove);action:?/action;open:?/openfile;more:?/older;react:?/togglereaction;goto:?/gotoreply;thread:?/openthread" class="chatlog img-container"></ui-component>
 	</div>
 
 	<div class="composer composer-main">
@@ -660,7 +660,8 @@
 				exports.set('threadopen', true);
 				exports.element.aclass('hasthread');
 				setTimeout(function() {
-					exports.element.find('.composer-thread .ui-mentioninput-input').focus();
+					// On a phone the keyboard would cover the message: the title gets the focus (a screen reader reads it)
+					exports.element.find(WIDTH() === 'xs' ? '#threadpaneltitle' : '.composer-thread .ui-mentioninput-input').focus();
 					callback && callback();
 				}, 200);
 			});
@@ -862,9 +863,12 @@
 			next();
 		};
 
-		exports.openfile = function(file) {
+		// The images of the list (the conversation or the thread) are the pages of the viewer: its arrows go through them
+		exports.openfile = function(file, message, component) {
 			if (file.image) {
-				var img = exports.element.find('.ui-chatthread-image img').filter(function() {
+				var list = component ? component.element : exports.element.find('.chatlog');
+				var images = list.find('.ui-chatthread-image img').aclass('img-viewer');
+				var img = images.filter(function() {
 					return this.getAttribute('src') === file.url;
 				}).first();
 				if (WIDTH() === 'xs')

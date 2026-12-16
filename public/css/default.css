@@ -254,6 +254,8 @@ button { font-family: inherit; }
 .chat-threadpanel-header > i { color: var(--color); font-size: 18px; }
 .chat-threadpanel-header h2 { flex: 1; min-width: 0; margin: 0; font-size: 16px; }
 .chat-threadpanel-header h2 .gray { font-weight: 400; }
+.chat-threadpanel-header h2:focus { outline: none; }
+.chat-threadpanel-header h2:focus-visible { outline: 2px solid var(--color, #4285F4); outline-offset: 2px; border-radius: 4px; }
 .chat-threadpanel .threadlog { flex: 1; min-height: 0; }
 @media (min-width: 1200px) {
 	.chat.hasthread > .chat-header, .chat.hasthread > .messages, .chat.hasthread > .composer, .chat.hasthread > .search-banner { margin-right: 400px; }

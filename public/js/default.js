@@ -788,3 +788,15 @@ ON('@flag saved', function() {
 ON('@flag copied', function() {
 	SETTER('notify/success', TEXTS.copied);
 });
+
+// The image viewer and the forms come from the catalogue: their buttons with only an icon get a name
+ON('component', function(com) {
+	if (com.name !== 'imageviewer' && com.name !== 'miniform')
+		return;
+	setTimeout(function() {
+		com.element.find('button[name]').each(function() {
+			var label = TEXTS.iconbuttons[this.name];
+			label && !this.getAttribute('aria-label') && this.setAttribute('aria-label', label);
+		});
+	}, 100);
+});

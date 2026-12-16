@@ -133,6 +133,7 @@ Ta47chl      : Respuesta a {0}
 T1axopr      : Reaccionar
 T15e7hv5     : Añadir a favoritos
 T9uvgkn      : Copiar el texto
+T4uutpo      : Mensajes nuevos
 T19521s      : Editando un mensaje
 T1k5dfhp     : Subiendo...
 Tcpbg65      : Responde en el hilo. Intro lo envía, Mayúsculas+Intro hace una línea nueva.
@@ -143,7 +144,6 @@ T13x2xq1     : Suelta aquí los archivos
 T1lbglef     : Se añaden a tu mensaje. Hasta 20 MB cada uno.
 T1sghbos     : Mensajes
 Tc9ki5p      : Todavía no hay mensajes. Escribe el primero.
-T4uutpo      : Mensajes nuevos
 Tbwr191      : {0} está escribiendo
 T16867kr     : {0} están escribiendo
 T1ay022      : Responder
@@ -256,6 +256,8 @@ Tcq77lj      : Avisos activados
 T1fblr       : Menú
 T66xbij      : Salir
 T13gso0u     : Mostrar las conversaciones
+Ttxj3te      : Imagen anterior
+T1mryrda     : Imagen siguiente
 T1c7py9      : Hoy
 T6bfbz6      : Ayer
 T1f53gvf     : Mensaje nuevo de {0}
