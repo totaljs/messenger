@@ -277,6 +277,8 @@ button { font-family: inherit; }
 .chat .ui-chatthread-empty { padding: 60px 20px; color: var(--text2); }
 /* Every group of messages says who wrote it, the own ones too (in the bubble of the app colour, in white) */
 .chat .ui-chatthread-mine.ui-chatthread-first .ui-chatthread-author { display: block; color: #FFF; }
+/* The own avatar on the right, at the last message of the group like the others */
+.chat .ui-chatthread-mine .ui-chatthread-avatar { display: flex; order: 2; }
 .chat .ui-chatthread-mine .mention { background-color: rgba(255,255,255,0.22); color: #FFF; }
 .chat .ui-chatthread-mine .mention-me { color: #FFF !important; }
 .chat .ui-chatthread-html img { max-width: 100%; max-height: 360px; border-radius: 8px; }
