@@ -176,7 +176,8 @@ FUNC.markdown = function(body) {
 
 	var html = body.markdown({ noredraw: true, urlify: true, html: null, headlines: false, sections: false, footnotes: false, keywords: false, icons: false, charts: false });
 
-	html = FUNC.sanitize(html);
+	// The parser hides the blocks of code until a later redraw that the chat does not do
+	html = FUNC.sanitize(html.replace(/(class="markdown-code[^"]*?) hidden"/g, '$1"'));
 
 	return html.replace(/\u0001(\d+)\u0002/g, function(text, index) {
 		var mention = mentions[+index];
