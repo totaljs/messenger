@@ -138,7 +138,8 @@ exports.install = function() {
 
 function pipe($) {
 
-	if (CONF.pipetoken && $.query.token !== CONF.pipetoken) {
+	// Without a configured token nobody can enter: the caller writes who the user is
+	if (!CONF.pipetoken || $.query.token !== CONF.pipetoken) {
 		$.invalid(401);
 		return;
 	}
@@ -414,17 +415,18 @@ Data.auth = function($) {
 	let tmp = m[0].substring(6).split('~');
 	let token = tmp[0];
 	let sign = tmp[1];
+	// The signature is checked in every request, also when the session is in memory
+	let checksum = a.replace('~' + sign, '').md5(CONF.op_reqtoken);
+	if (checksum !== sign) {
+		$.invalid();
+		return;
+	}
+
 	let session = Data.sessions[token];
 
 	if (session) {
 		Data.onread && Data.onread(session);
 		$.success(session);
-		return;
-	}
-
-	let checksum = a.replace('~' + sign, '').md5(CONF.op_reqtoken);
-	if (checksum !== sign) {
-		$.invalid();
 		return;
 	}
 
