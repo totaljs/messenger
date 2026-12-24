@@ -417,7 +417,7 @@ NEWACTION('Messages|files', {
 	}
 });
 
-// Sends a message from code (a robot, another app through the pipe): the person must exist
+// Sends a message from code (a robot, for example): the person must exist
 NEWACTION('Messages|send', {
 	name: 'Send a message',
 	route: '+API ?',
